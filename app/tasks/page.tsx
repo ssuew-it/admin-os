@@ -449,7 +449,11 @@ export default function TasksPage() {
                   
                   <div className="text-xs">
                     <select className="w-full px-2 py-2 border rounded-lg bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-white" value={editForm.owner_id} onChange={(e) => setEditForm({...editForm, owner_id: e.target.value})}>
-                      <option value="">Do wzięcia (bez osoby)</option>{users.map((u: any) => <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}
+                      <option value="">Do wzięcia (bez osoby)</option>
+                      {selectedTask.owner_id && !users.some(u => u.id === selectedTask.owner_id) && (
+                        <option value={selectedTask.owner_id}>{selectedTask.owner ? `${selectedTask.owner.first_name} ${selectedTask.owner.last_name}` : 'Przypisana osoba'} (konto nieaktywne)</option>
+                      )}
+                      {users.map((u: any) => <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}
                     </select>
                   </div>
                   

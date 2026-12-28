@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { storagePath } from '../../lib/files'
+import { deleteMeeting, setMeetingFile } from '../../lib/meetings'
 import { MEETING_AGENDA_ENABLED, MEETING_PROTOCOL_TEXT_ENABLED } from '../../lib/features'
 import type { MeetingProtocol, AttendanceMember, AgendaItem } from '../../types'
 
@@ -57,14 +59,6 @@ function formatMeetingDate(dateStr: string): string {
     month: 'short',
     year: 'numeric',
   })
-}
-
-function extractStoragePath(fileUrl: string): string | null {
-  const marker = '/adminos-files/'
-  const idx = fileUrl.indexOf(marker)
-  if (idx === -1) return null
-  const pathPart = fileUrl.slice(idx + marker.length).split('?')[0]
-  return decodeURIComponent(pathPart)
 }
 
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
@@ -113,7 +107,7 @@ export default function MeetingsPage() {
     const { data } = await supabase
       .from('users')
       .select('id, first_name, last_name')
-      .in('system_role', ['active', 'admin', 'superadmin'])
+      .in('system_role', ['active', 'member', 'admin', 'superadmin'])
       .order('last_name')
     if (data) setAllUsers(data)
   }, [])
@@ -177,19 +171,7 @@ export default function MeetingsPage() {
     setIsDeletingMeeting(true)
     const toastId = toast.loading('Usuwanie spotkania...')
     try {
-      if (protocol.file_url) {
-        const storagePath = extractStoragePath(protocol.file_url)
-        if (storagePath) {
-          await supabase.storage.from('adminos-files').remove([storagePath])
-        }
-      }
-
-      const { error } = await supabase
-        .from('meeting_protocols')
-        .delete()
-        .eq('id', protocol.id)
-
-      if (error) throw error
+      await deleteMeeting(supabase, protocol.id, protocol.file_url ? storagePath(protocol.file_url) : null)
 
       toast.success('Spotkanie zostało usunięte', { id: toastId })
       if (selectedProtocol?.id === protocol.id) {
@@ -307,18 +289,15 @@ export default function MeetingsPage() {
       const { error: uploadError } = await supabase.storage.from('adminos-files').upload(filePath, file, { contentType: 'application/pdf' })
       if (uploadError) throw uploadError
 
-      if (selectedProtocol.file_url) {
-        const oldPath = extractStoragePath(selectedProtocol.file_url)
-        if (oldPath) {
-          await supabase.storage.from('adminos-files').remove([oldPath])
-        }
-      }
-
       const { data: { publicUrl } } = supabase.storage.from('adminos-files').getPublicUrl(filePath)
-      const { error: updateError } = await supabase.from('meeting_protocols')
-        .update({ file_url: publicUrl, file_name: file.name, updated_at: new Date().toISOString() })
-        .eq('id', selectedProtocol.id)
-      if (updateError) throw updateError
+      const oldPath = selectedProtocol.file_url ? storagePath(selectedProtocol.file_url) : null
+      try {
+        await setMeetingFile(supabase, selectedProtocol.id, { url: publicUrl, name: file.name }, oldPath)
+      } catch (error) {
+        // Spotkanie nadal wskazuje poprzedni plik, więc sprzątamy tylko ten nowo wgrany
+        await supabase.storage.from('adminos-files').remove([filePath])
+        throw error
+      }
       toast.success('Protokół PDF dołączony!', { id: toastId })
       setSelectedProtocol(p => p ? { ...p, file_url: publicUrl, file_name: file.name } : p)
       await fetchProtocols()
@@ -336,15 +315,7 @@ export default function MeetingsPage() {
     setIsRemovingFile(true)
     const toastId = toast.loading('Usuwanie pliku protokołu...')
     try {
-      const storagePath = extractStoragePath(selectedProtocol.file_url)
-      if (storagePath) {
-        await supabase.storage.from('adminos-files').remove([storagePath])
-      }
-      const { error } = await supabase
-        .from('meeting_protocols')
-        .update({ file_url: null, file_name: null, updated_at: new Date().toISOString() })
-        .eq('id', selectedProtocol.id)
-      if (error) throw error
+      await setMeetingFile(supabase, selectedProtocol.id, null, storagePath(selectedProtocol.file_url))
 
       toast.success('Plik protokołu został usunięty', { id: toastId })
       setSelectedProtocol(p => p ? { ...p, file_url: null, file_name: null } : p)
