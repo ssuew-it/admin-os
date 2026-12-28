@@ -3,6 +3,7 @@ import './globals.css'
 import { Inter } from 'next/font/google'
 import { Toaster } from 'react-hot-toast'
 import AuthGuard from '../components/AuthGuard' // <-- DODAJ TEN IMPORT
+import ThemeProvider from '../components/ThemeProvider'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -19,6 +20,7 @@ export default function RootLayout({
   return (
     <html lang="pl" className="dark">
       <body className={inter.className}>
+        <ThemeProvider />
         {/* OWINĘLIŚMY CAŁY SYSTEM W BRAMKARZA */}
         <AuthGuard>
           {children}
