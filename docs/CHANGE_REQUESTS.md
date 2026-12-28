@@ -70,6 +70,6 @@ Odbiór: przewinąć menu na niskim oknie i na telefonie; sprawdzić 4 kafelki n
 2. Ukryte flagami w `lib/features.ts`, bez zmiany danych: System Motywacyjny, załączniki zadań, porządek obrad oraz pola tekstowe protokołu.
 3. Zadania: do wyboru są tylko aktywne osoby; dotychczasowy właściciel z nieaktywnym kontem pozostaje widoczny przy edycji.
 
-    Przed wdrożeniem kodu: migracja `supabase/migrations/20261228_meeting_protocols_delete_admin.sql` (`npm run sb -- db query --linked -f supabase/migrations/20261228_meeting_protocols_delete_admin.sql`). Bez niej usuwanie spotkań kończy się komunikatem o błędzie, bez utraty danych. Nie uruchamiano jej na produkcji.
+    Przed wdrożeniem kodu: migracja `supabase/migrations/20261228_meeting_protocols_delete_admin.sql` (`npm run sb -- db query --linked -f supabase/migrations/20261228_meeting_protocols_delete_admin.sql`). Bez niej usuwanie spotkań kończy się komunikatem o błędzie, bez utraty danych. Zastosowana na produkcji (`mutflmihoxndxefuxsno`) 2026-12-28; po migracji usuwać spotkania może tylko zarząd (`is_app_admin()`).
 
     Odbiór: jako admin usunąć testowe spotkanie z PDF; jako członek sprawdzić brak przycisku usuwania; podmienić i usunąć plik protokołu.
