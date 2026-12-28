@@ -1,8 +1,10 @@
 import ScoresClientPage from './ScoresClientPage'
 import { createSupabaseServerClient } from '../../lib/supabase-server'
+import { SCORES_PANEL_ENABLED } from '../../lib/features'
 import { notFound, redirect } from 'next/navigation'
 
 export default async function ScoresPage() {
+  if (!SCORES_PANEL_ENABLED) notFound()
   const supabase = await createSupabaseServerClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')

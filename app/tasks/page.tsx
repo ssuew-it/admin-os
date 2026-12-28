@@ -11,6 +11,7 @@ import type { Task, TaskStatus, AppUser, Case } from '../../types'
 import { notify } from '../../lib/notify'
 import { BoardSkeleton, TableSkeleton } from '../../components/Skeleton'
 import { isVisibleOnBoard } from '../../lib/dashboard'
+import { TASK_ATTACHMENTS_ENABLED } from '../../lib/features'
 
 export default function TasksPage() {
   const { user: currentUser, isAdmin } = useCurrentUser()
@@ -89,7 +90,7 @@ export default function TasksPage() {
       .select('*, owner:users!tasks_owner_id_fkey(first_name, last_name), projects(name), cases(title, case_number)')
       .order('created_at', { ascending: false })
       
-    const { data: usersData } = await supabase.from('users').select('*').order('first_name', { ascending: true })
+    const { data: usersData } = await supabase.from('users').select('*').in('system_role', ['active', 'member', 'admin', 'superadmin']).order('first_name', { ascending: true })
     const { data: projectsData } = await supabase.from('projects').select('*').order('name', { ascending: true })
     const { data: casesData } = await supabase.from('cases').select('*').order('created_at', { ascending: false })
 
@@ -308,7 +309,7 @@ export default function TasksPage() {
           </div>
           
           <div className="flex items-center gap-2 shrink-0">
-            {task.attachments?.length > 0 && <Paperclip size={12} className="text-slate-400 dark:text-slate-500" />}
+            {TASK_ATTACHMENTS_ENABLED && task.attachments?.length > 0 && <Paperclip size={12} className="text-slate-400 dark:text-slate-500" />}
             {task.deadline && <div className={`flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded ${isOverdue ? 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400' : 'bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}><Clock size={10} /> {task.deadline.substring(5)}</div>}
           </div>
         </div>
@@ -520,6 +521,7 @@ export default function TasksPage() {
                 </div>
               )}
 
+              {TASK_ATTACHMENTS_ENABLED && (
               <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm softly-lifted">
                 <h3 className="text-xs font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2"><Paperclip size={14}/> Załączniki (Twój Dysk)</h3>
                 
@@ -544,6 +546,7 @@ export default function TasksPage() {
                   </div>
                 </div>
               </div>
+              )}
 
               <div className="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm softly-lifted">
                 <h3 className="text-xs font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2"><CheckSquare size={14}/> Podzadania</h3>
