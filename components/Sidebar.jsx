@@ -4,16 +4,20 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { supabase } from '../lib/supabase'
-import { Moon, Sun, LogOut, FileText, Lightbulb, Menu, X } from 'lucide-react'
+import { Moon, Sun, LogOut, FileText, Lightbulb, Menu, X, Palette } from 'lucide-react'
 import NotificationBell from './NotificationBell'
+import ThemeCustomizerModal from './ThemeCustomizerModal'
 import { useScoresAccess } from '../hooks/useScoresAccess'
+import { clearAppliedTheme } from '../lib/theme'
 
 export default function Sidebar() {
   const pathname = usePathname()
   const { allowed: canViewScores } = useScoresAccess()
   const [userRole, setUserRole] = useState(null)
+  const [userId, setUserId] = useState(null)
   const [isDarkMode, setIsDarkMode] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
+  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false)
 
   useEffect(() => {
     checkUserRole()
@@ -30,6 +34,9 @@ export default function Sidebar() {
 
   const checkUserRole = async () => {
     const { data: { session } } = await supabase.auth.getSession()
+    if (session?.user?.id) {
+      setUserId(session.user.id)
+    }
     if (session?.user?.email) {
       const { data } = await supabase.from('users').select('system_role').eq('email', session.user.email).single()
       if (data) setUserRole(data.system_role)
@@ -37,6 +44,7 @@ export default function Sidebar() {
   }
 
   const handleLogout = async () => {
+    clearAppliedTheme()
     await supabase.auth.signOut()
     window.location.href = '/login'
   }
@@ -145,6 +153,14 @@ export default function Sidebar() {
 
         <div className="p-4 border-t border-slate-800 flex flex-col gap-2 shrink-0">
           <button
+            onClick={() => setIsThemeModalOpen(true)}
+            className="w-full bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white py-3 px-4 rounded-lg transition-colors font-bold flex items-center justify-between"
+          >
+            <span className="text-sm">Kolorystyka</span>
+            <Palette size={18} className="text-blue-400" />
+          </button>
+
+          <button
             onClick={toggleDarkMode}
             className="w-full bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white py-3 px-4 rounded-lg transition-colors font-bold flex items-center justify-between"
           >
@@ -160,6 +176,12 @@ export default function Sidebar() {
           </button>
         </div>
       </div>
+
+      <ThemeCustomizerModal
+        isOpen={isThemeModalOpen}
+        userId={userId}
+        onClose={() => setIsThemeModalOpen(false)}
+      />
     </>
   )
 }
