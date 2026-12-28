@@ -6,12 +6,16 @@ import Sidebar from '../../components/Sidebar'
 import FileLink from '../../components/FileLink'
 import { CardGridSkeleton } from '../../components/Skeleton'
 import {
-  Plus, X, Lock, FileText, Paperclip, UploadCloud,
+  Plus, X, Lock, FileText, UploadCloud,
   UserCheck, ClipboardList, PlusCircle,
   Trash2, ChevronDown, ChevronUp, CheckCircle2,
+  Calendar, CalendarClock, CalendarCheck2,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { storagePath } from '../../lib/files'
+import { deleteMeeting, setMeetingFile } from '../../lib/meetings'
+import { MEETING_AGENDA_ENABLED, MEETING_PROTOCOL_TEXT_ENABLED } from '../../lib/features'
 import type { MeetingProtocol, AttendanceMember, AgendaItem } from '../../types'
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -29,12 +33,33 @@ const EMPTY_FORM = {
   actions: '',
 }
 
-const TAB_CONFIG: { id: DrawerTab; label: string }[] = [
-  { id: 'general',    label: 'Ogólne'    },
-  { id: 'attendance', label: 'Obecność'  },
-  { id: 'agenda',     label: 'Porządek obrad'},
-  { id: 'protocol',   label: 'Protokół'  },
+const ALL_TABS: { id: DrawerTab; label: string; enabled: boolean }[] = [
+  { id: 'general',    label: 'Ogólne',         enabled: true },
+  { id: 'attendance', label: 'Obecność',       enabled: true },
+  { id: 'agenda',     label: 'Porządek obrad', enabled: MEETING_AGENDA_ENABLED },
+  { id: 'protocol',   label: 'Protokół',       enabled: true },
 ]
+
+const TAB_CONFIG = ALL_TABS.filter((t) => t.enabled)
+
+function getLocalTodayIso(): string {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function formatMeetingDate(dateStr: string): string {
+  if (!dateStr) return ''
+  const parsed = new Date(`${dateStr}T00:00:00`)
+  if (Number.isNaN(parsed.getTime())) return dateStr
+  return parsed.toLocaleDateString('pl-PL', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
 
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 
@@ -53,6 +78,8 @@ export default function MeetingsPage() {
   const [editForm, setEditForm]                  = useState(EMPTY_FORM)
   const [isSaving, setIsSaving]                  = useState(false)
   const [isUploading, setIsUploading]            = useState(false)
+  const [isRemovingFile, setIsRemovingFile]      = useState(false)
+  const [isDeletingMeeting, setIsDeletingMeeting] = useState(false)
   const [isFinalizing, setIsFinalizing]          = useState(false)
 
   // Attendance
@@ -80,7 +107,7 @@ export default function MeetingsPage() {
     const { data } = await supabase
       .from('users')
       .select('id, first_name, last_name')
-      .in('system_role', ['active', 'admin', 'superadmin'])
+      .in('system_role', ['active', 'member', 'admin', 'superadmin'])
       .order('last_name')
     if (data) setAllUsers(data)
   }, [])
@@ -108,17 +135,16 @@ export default function MeetingsPage() {
     setTimeout(() => setSelectedProtocol(null), 300)
   }
 
-
   const isFinalized = selectedProtocol?.protocol_status === 'finalized'
   const isAdmin = user?.system_role === 'admin' || user?.system_role === 'superadmin'
 
-  // ─── CREATE PROTOCOL ──────────────────────────────────────────────────────
+  // ─── CREATE / DELETE MEETING ──────────────────────────────────────────────
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user) return
     setIsSubmitting(true)
-    const toastId = toast.loading('Tworzenie protokołu...')
+    const toastId = toast.loading('Tworzenie spotkania...')
     const { error } = await supabase.from('meeting_protocols').insert([{
       ...form,
       protocol_status: 'draft',
@@ -127,7 +153,7 @@ export default function MeetingsPage() {
       agenda_items: [],
     }])
     if (!error) {
-      toast.success('Protokół utworzony!', { id: toastId })
+      toast.success('Spotkanie utworzone!', { id: toastId })
       setIsModalOpen(false)
       setForm(EMPTY_FORM)
       await fetchProtocols()
@@ -135,6 +161,28 @@ export default function MeetingsPage() {
       toast.error('Błąd podczas tworzenia', { id: toastId })
     }
     setIsSubmitting(false)
+  }
+
+  const handleDeleteMeeting = async (protocol: MeetingProtocol, e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    if (!isAdmin) return
+    if (!window.confirm(`Czy na pewno chcesz usunąć spotkanie „${protocol.title}”?`)) return
+
+    setIsDeletingMeeting(true)
+    const toastId = toast.loading('Usuwanie spotkania...')
+    try {
+      await deleteMeeting(supabase, protocol.id, protocol.file_url ? storagePath(protocol.file_url) : null)
+
+      toast.success('Spotkanie zostało usunięte', { id: toastId })
+      if (selectedProtocol?.id === protocol.id) {
+        closeDrawer()
+      }
+      await fetchProtocols()
+    } catch {
+      toast.error('Nie udało się usunąć spotkania', { id: toastId })
+    } finally {
+      setIsDeletingMeeting(false)
+    }
   }
 
   // ─── SAVE HELPERS ─────────────────────────────────────────────────────────
@@ -220,30 +268,62 @@ export default function MeetingsPage() {
     await saveAgenda(agendaItems.filter(it => it.id !== itemId))
   }
 
-  // ─── FILE UPLOAD ─────────────────────────────────────────────────────────
+  // ─── FILE UPLOAD / DELETE ─────────────────────────────────────────────────
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file || !selectedProtocol) return
+
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+    if (!isPdf) {
+      toast.error('Dozwolone są wyłącznie pliki PDF')
+      return
+    }
+
     setIsUploading(true)
-    const toastId = toast.loading('Wrzucanie pliku...')
+    const toastId = toast.loading('Wrzucanie protokołu PDF...')
     try {
       const safeFileName = file.name.replace(/[^\w.\-]/g, '_')
       const filePath = `protocols/${selectedProtocol.id}/${crypto.randomUUID()}/${safeFileName}`
-      const { error: uploadError } = await supabase.storage.from('adminos-files').upload(filePath, file, { contentType: file.type })
+      const { error: uploadError } = await supabase.storage.from('adminos-files').upload(filePath, file, { contentType: 'application/pdf' })
       if (uploadError) throw uploadError
+
       const { data: { publicUrl } } = supabase.storage.from('adminos-files').getPublicUrl(filePath)
-      const { error: updateError } = await supabase.from('meeting_protocols')
-        .update({ file_url: publicUrl, file_name: file.name, updated_at: new Date().toISOString() })
-        .eq('id', selectedProtocol.id)
-      if (updateError) throw updateError
-      toast.success('Plik dołączony!', { id: toastId })
+      const oldPath = selectedProtocol.file_url ? storagePath(selectedProtocol.file_url) : null
+      try {
+        await setMeetingFile(supabase, selectedProtocol.id, { url: publicUrl, name: file.name }, oldPath)
+      } catch (error) {
+        // Spotkanie nadal wskazuje poprzedni plik, więc sprzątamy tylko ten nowo wgrany
+        await supabase.storage.from('adminos-files').remove([filePath])
+        throw error
+      }
+      toast.success('Protokół PDF dołączony!', { id: toastId })
       setSelectedProtocol(p => p ? { ...p, file_url: publicUrl, file_name: file.name } : p)
       await fetchProtocols()
     } catch {
-      toast.error('Błąd wgrywania', { id: toastId })
+      toast.error('Błąd wgrywania pliku', { id: toastId })
     } finally {
       setIsUploading(false)
+    }
+  }
+
+  const handleDeleteFile = async () => {
+    if (!selectedProtocol?.file_url || isFinalized) return
+    if (!window.confirm('Czy na pewno chcesz usunąć załączony plik protokołu?')) return
+
+    setIsRemovingFile(true)
+    const toastId = toast.loading('Usuwanie pliku protokołu...')
+    try {
+      await setMeetingFile(supabase, selectedProtocol.id, null, storagePath(selectedProtocol.file_url))
+
+      toast.success('Plik protokołu został usunięty', { id: toastId })
+      setSelectedProtocol(p => p ? { ...p, file_url: null, file_name: null } : p)
+      await fetchProtocols()
+    } catch {
+      toast.error('Nie udało się usunąć pliku', { id: toastId })
+    } finally {
+      setIsRemovingFile(false)
     }
   }
 
@@ -267,74 +347,207 @@ export default function MeetingsPage() {
   }
 
   const presentCount = attendance.filter(m => m.present).length
+  const todayIso = getLocalTodayIso()
+  const upcomingMeetings = protocols
+    .filter(p => (p.date || '') >= todayIso)
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+  const pastMeetings = protocols
+    .filter(p => (p.date || '') < todayIso)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+
+  const renderMeetingCard = (protocol: MeetingProtocol, variant: 'upcoming' | 'past') => {
+    const present   = (protocol.attendance   ?? []).filter(m => m.present).length
+    const totalAtt  = (protocol.attendance   ?? []).length
+    const itemCount = (protocol.agenda_items ?? []).length
+    const isToday   = protocol.date === todayIso
+
+    return (
+      <div
+        key={protocol.id}
+        onClick={() => openDrawer(protocol)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            openDrawer(protocol)
+          }
+        }}
+        className={`group relative text-left bg-white dark:bg-slate-800/90 rounded-2xl border p-5 transition-all cursor-pointer softly-lifted hover:-translate-y-0.5 hover:shadow-lg ${
+          variant === 'upcoming'
+            ? 'border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500'
+            : 'border-slate-200/80 dark:border-slate-700/70 hover:border-slate-300 dark:hover:border-slate-600 opacity-95 hover:opacity-100'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold ${
+              isToday
+                ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300'
+                : variant === 'upcoming'
+                  ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                  : 'bg-slate-100 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300'
+            }`}>
+              <Calendar size={12} />
+              {isToday ? 'Dziś' : formatMeetingDate(protocol.date)}
+            </span>
+            {protocol.protocol_status === 'finalized' ? (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400">
+                <Lock className="w-3 h-3" /> Zamknięty
+              </span>
+            ) : (
+              <span className="px-2 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400">
+                Szkic
+              </span>
+            )}
+          </div>
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={(e) => handleDeleteMeeting(protocol, e)}
+              disabled={isDeletingMeeting}
+              title="Usuń spotkanie"
+              aria-label={`Usuń spotkanie ${protocol.title}`}
+              className="p-1.5 rounded-lg text-slate-300 dark:text-slate-600 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors opacity-80 group-hover:opacity-100 shrink-0"
+            >
+              <Trash2 size={15} />
+            </button>
+          )}
+        </div>
+
+        <h3 className="font-bold text-slate-900 dark:text-white text-base leading-snug line-clamp-2 mb-3 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+          {protocol.title}
+        </h3>
+
+        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100 dark:border-slate-700/60 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          {totalAtt > 0 && (
+            <span className="flex items-center gap-1">
+              <UserCheck size={12} className="text-slate-400" /> {present}/{totalAtt} obecnych
+            </span>
+          )}
+          {MEETING_AGENDA_ENABLED && itemCount > 0 && (
+            <span className="flex items-center gap-1">
+              <ClipboardList size={12} className="text-slate-400" /> {itemCount} pkt
+            </span>
+          )}
+          {protocol.file_url ? (
+            <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400 ml-auto">
+              <FileText size={12} /> Protokół PDF
+            </span>
+          ) : (
+            <span className="text-slate-400 dark:text-slate-500 ml-auto">Brak protokołu</span>
+          )}
+        </div>
+      </div>
+    )
+  }
 
   // ─── RENDER ──────────────────────────────────────────────────────────────
 
   return (
     <div className="flex min-h-screen bg-slate-50 dark:bg-slate-900">
       <Sidebar />
-      <div className="flex-1 md:ml-64 p-8 pt-16 md:pt-8">
+      <div className="flex-1 min-w-0 md:ml-64 p-4 sm:p-8 pt-16 md:pt-8">
 
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Zebrania</h1>
-            <p className="text-slate-500 dark:text-slate-400 mt-1">Planuj zebrania, ustalaj porządek obrad, rejestruj obecność</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Spotkania
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Planuj spotkania, rejestruj obecność i dołączaj protokoły PDF
+            </p>
           </div>
-          <button onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/20">
-            <Plus className="w-4 h-4" /> Nowe zebranie
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20 shrink-0"
+          >
+            <Plus className="w-4 h-4" /> Nowe spotkanie
           </button>
         </div>
 
         {/* List */}
         {loading ? (
-          <CardGridSkeleton label="Ładowanie zebrań…" />
+          <CardGridSkeleton label="Ładowanie spotkań…" />
         ) : protocols.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-            <FileText className="w-12 h-12 mb-3 opacity-40" />
-            <p className="text-lg font-medium">Brak zebrań</p>
-            <p className="text-sm mt-1">Kliknij &quot;Nowe zebranie&quot;, aby zaplanować pierwsze</p>
+          <div className="flex flex-col items-center justify-center py-20 px-6 rounded-3xl border border-dashed border-slate-200 dark:border-slate-700 bg-white/60 dark:bg-slate-800/40 text-slate-400">
+            <Calendar className="w-12 h-12 mb-3 opacity-40" />
+            <p className="text-lg font-bold text-slate-600 dark:text-slate-300">Brak spotkań</p>
+            <p className="text-sm mt-1 text-center">Kliknij &bdquo;Nowe spotkanie&rdquo;, aby zaplanować pierwsze</p>
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {protocols.map(protocol => {
-              const present   = (protocol.attendance   ?? []).filter(m => m.present).length
-              const totalAtt  = (protocol.attendance   ?? []).length
-              const itemCount = (protocol.agenda_items ?? []).length
-              return (
-                <button key={protocol.id} onClick={() => openDrawer(protocol)}
-                  className="text-left bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 hover:border-blue-300 dark:hover:border-blue-600 transition-all hover:shadow-md cursor-pointer">
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <h3 className="font-semibold text-slate-900 dark:text-white text-sm leading-snug line-clamp-2">{protocol.title}</h3>
-                    {protocol.protocol_status === 'finalized' ? (
-                      <span className="shrink-0 flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400">
-                        <Lock className="w-3 h-3" /> Zamknięty
+          <div className="space-y-10">
+            {/* Nadchodzące spotkania */}
+            <section>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                    <CalendarClock size={17} />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                      Nadchodzące spotkania
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">
+                        {upcomingMeetings.length}
                       </span>
-                    ) : (
-                      <span className="shrink-0 px-2 py-1 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400">Szkic</span>
-                    )}
+                    </h2>
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">{protocol.date}</p>
-                  <div className="flex flex-wrap gap-3 text-[10px] font-bold text-slate-400 dark:text-slate-500">
-                    {totalAtt > 0 && <span className="flex items-center gap-1"><UserCheck size={11}/> {present}/{totalAtt}</span>}
-                    {itemCount > 0 && <span className="flex items-center gap-1"><ClipboardList size={11}/> {itemCount} pkt</span>}
+                </div>
+              </div>
+
+              {upcomingMeetings.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-700/80 bg-white/50 dark:bg-slate-800/30 p-6 text-center text-sm text-slate-400">
+                  Brak zaplanowanych nadchodzących spotkań.
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {upcomingMeetings.map(protocol => renderMeetingCard(protocol, 'upcoming'))}
+                </div>
+              )}
+            </section>
+
+            {/* Odbyte spotkania */}
+            <section>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center">
+                    <CalendarCheck2 size={17} />
                   </div>
-                </button>
-              )
-            })}
+                  <div>
+                    <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                      Odbyte spotkania
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                        {pastMeetings.length}
+                      </span>
+                    </h2>
+                  </div>
+                </div>
+              </div>
+
+              {pastMeetings.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-700/80 bg-white/50 dark:bg-slate-800/30 p-6 text-center text-sm text-slate-400">
+                  Brak odbytych spotkań.
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {pastMeetings.map(protocol => renderMeetingCard(protocol, 'past'))}
+                </div>
+              )}
+            </section>
           </div>
         )}
       </div>
 
-      {/* ── MODAL: NOWE ZEBRANIE ─────────────────────────────────────────────── */}
+      {/* ── MODAL: NOWE SPOTKANIE ────────────────────────────────────────────── */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-md shadow-2xl">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-700">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Nowe zebranie</h2>
-              <button onClick={() => { setIsModalOpen(false); setForm(EMPTY_FORM) }}>
-                <X className="w-5 h-5 text-slate-400" />
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Nowe spotkanie</h2>
+              <button onClick={() => { setIsModalOpen(false); setForm(EMPTY_FORM) }} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleCreate} className="p-6 space-y-4">
@@ -342,12 +555,12 @@ export default function MeetingsPage() {
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tytuł</label>
                 <input type="text" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} required
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Np. Posiedzenie Zarządu nr 12/2026" />
+                  placeholder="Np. Spotkanie Zarządu nr 12/2026" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data</label>
                 <input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} required
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 [color-scheme:light] dark:[color-scheme:dark]" />
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => { setIsModalOpen(false); setForm(EMPTY_FORM) }}
@@ -366,12 +579,12 @@ export default function MeetingsPage() {
       {isDrawerOpen && selectedProtocol && (
         <>
           <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-sm" onClick={closeDrawer} />
-          <div className="fixed right-0 top-0 h-full w-[560px] bg-white dark:bg-slate-900 shadow-2xl z-50 flex flex-col">
+          <div className="fixed right-0 top-0 h-full w-full md:w-[560px] bg-white dark:bg-slate-900 shadow-2xl z-50 flex flex-col border-l border-slate-200 dark:border-slate-800">
 
             {/* Header */}
             <div className="flex items-start justify-between p-5 border-b border-slate-200 dark:border-slate-700 shrink-0">
               <div className="min-w-0 pr-3">
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                   {isFinalized
                     ? <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"><Lock className="w-2.5 h-2.5"/>Zamknięty</span>
                     : <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400">Szkic</span>
@@ -381,11 +594,25 @@ export default function MeetingsPage() {
                   )}
                 </div>
                 <h2 className="font-bold text-slate-900 dark:text-white text-base truncate">{selectedProtocol.title}</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{selectedProtocol.date}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{formatMeetingDate(selectedProtocol.date)}</p>
               </div>
-              <button onClick={closeDrawer} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0">
-                <X className="w-5 h-5"/>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMeeting(selectedProtocol)}
+                    disabled={isDeletingMeeting}
+                    title="Usuń spotkanie"
+                    aria-label="Usuń spotkanie"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+                <button onClick={closeDrawer} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                  <X className="w-5 h-5"/>
+                </button>
+              </div>
             </div>
 
             {isFinalized && (
@@ -425,7 +652,7 @@ export default function MeetingsPage() {
                       ) : (
                         <input type={field === 'date' ? 'date' : 'text'} value={editForm[field as keyof typeof editForm]}
                           onChange={e => setEditForm({ ...editForm, [field]: e.target.value })} disabled={isFinalized || !isAdmin}
-                          className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60" />
+                          className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60 [color-scheme:light] dark:[color-scheme:dark]" />
                       )}
                     </div>
                   ))}
@@ -456,7 +683,7 @@ export default function MeetingsPage() {
                   {attendance.length === 0 ? (
                     <p className="text-sm text-slate-400 italic text-center py-8">Brak uczestników. Dodaj lub wczytaj z systemu.</p>
                   ) : (
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       {attendance.map(member => (
                         <div key={member.id} className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-100 dark:border-slate-700 group">
                           <button onClick={() => togglePresence(member.id)} disabled={isFinalized}
@@ -496,8 +723,8 @@ export default function MeetingsPage() {
                 </div>
               )}
 
-              {/* ── PORZĄDEK OBRAD ─────────────────────────────────────────────── */}
-              {activeTab === 'agenda' && (
+              {/* ── PORZĄDEK OBRAD (ukryty przez flagę MEETING_AGENDA_ENABLED) ── */}
+              {MEETING_AGENDA_ENABLED && activeTab === 'agenda' && (
                 <div className="p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="font-bold text-slate-900 dark:text-white text-sm">Punkty porządku obrad</h3>
@@ -509,12 +736,10 @@ export default function MeetingsPage() {
                   ) : (
                     <div className="space-y-3">
                       {agendaItems.map((item, idx) => {
-                        const expanded     = expandedItem === item.id
+                        const expanded = expandedItem === item.id
 
                         return (
                           <div key={item.id} className="border rounded-2xl overflow-hidden border-slate-200 dark:border-slate-700">
-
-                            {/* Item header */}
                             <div className="flex items-center gap-2 p-3.5 bg-slate-50 dark:bg-slate-800/50">
                               <span className="text-[11px] font-extrabold text-slate-400 w-5 shrink-0">{idx + 1}.</span>
                               <span className="flex-1 text-sm font-bold text-slate-900 dark:text-white">{item.title}</span>
@@ -530,11 +755,8 @@ export default function MeetingsPage() {
                               </div>
                             </div>
 
-                            {/* Expanded */}
                             {expanded && (
                               <div className="p-4 space-y-4">
-
-                                {/* NOTATKI / DECYZJA */}
                                 <div>
                                   <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Ustalenia / decyzja</label>
                                   <textarea rows={3} value={item.notes}
@@ -543,7 +765,6 @@ export default function MeetingsPage() {
                                     className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none disabled:opacity-60"
                                     placeholder="Zapisz ustalenia lub podsumowanie punktu..."/>
                                 </div>
-
                               </div>
                             )}
                           </div>
@@ -569,42 +790,90 @@ export default function MeetingsPage() {
 
               {/* ── PROTOKÓŁ ───────────────────────────────────────────────── */}
               {activeTab === 'protocol' && (
-                <div className="p-5 space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Ustalenia ogólne</label>
-                    <textarea rows={5} value={editForm.findings}
-                      onChange={e => setEditForm({ ...editForm, findings: e.target.value })} disabled={isFinalized}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none disabled:opacity-60"
-                      placeholder="Ogólne ustalenia posiedzenia..."/>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Akcje do podjęcia</label>
-                    <textarea rows={3} value={editForm.actions}
-                      onChange={e => setEditForm({ ...editForm, actions: e.target.value })} disabled={isFinalized}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none disabled:opacity-60"
-                      placeholder="Działania do podjęcia po zebraniu..."/>
-                  </div>
-                  {!isFinalized && (
-                    <button onClick={handleSaveGeneral} disabled={isSaving}
-                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm disabled:opacity-50">
-                      {isSaving ? 'Zapisywanie...' : 'Zapisz protokół'}
-                    </button>
+                <div className="p-5 space-y-5">
+                  {MEETING_PROTOCOL_TEXT_ENABLED && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Ustalenia ogólne</label>
+                        <textarea rows={5} value={editForm.findings}
+                          onChange={e => setEditForm({ ...editForm, findings: e.target.value })} disabled={isFinalized}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none disabled:opacity-60"
+                          placeholder="Ogólne ustalenia posiedzenia..."/>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Akcje do podjęcia</label>
+                        <textarea rows={3} value={editForm.actions}
+                          onChange={e => setEditForm({ ...editForm, actions: e.target.value })} disabled={isFinalized}
+                          className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none disabled:opacity-60"
+                          placeholder="Działania do podjęcia po spotkaniu..."/>
+                      </div>
+                      {!isFinalized && (
+                        <button onClick={handleSaveGeneral} disabled={isSaving}
+                          className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm disabled:opacity-50">
+                          {isSaving ? 'Zapisywanie...' : 'Zapisz protokół'}
+                        </button>
+                      )}
+                    </>
                   )}
 
-                  <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
-                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Plik protokołu</p>
+                  <div className={MEETING_PROTOCOL_TEXT_ENABLED ? 'border-t border-slate-200 dark:border-slate-700 pt-4' : ''}>
+                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
+                      Plik protokołu (PDF)
+                    </p>
+
                     {selectedProtocol?.file_url ? (
-                      <FileLink href={selectedProtocol.file_url}
-                        className="flex items-center gap-2 text-blue-600 dark:text-blue-400 text-sm hover:underline mb-2 cursor-pointer">
-                        <Paperclip size={14}/> {selectedProtocol.file_name ?? 'Plik'}
-                      </FileLink>
+                      <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 mb-4">
+                        <FileLink
+                          href={selectedProtocol.file_url}
+                          className="flex items-center gap-3 min-w-0 flex-1 group cursor-pointer"
+                        >
+                          <div className="w-9 h-9 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <FileText size={16} />
+                          </div>
+                          <span className="text-sm font-bold text-slate-700 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate">
+                            {selectedProtocol.file_name ?? 'Protokół.pdf'}
+                          </span>
+                        </FileLink>
+                        {!isFinalized && (
+                          <button
+                            type="button"
+                            onClick={handleDeleteFile}
+                            disabled={isRemovingFile}
+                            title="Usuń plik protokołu"
+                            aria-label="Usuń plik protokołu"
+                            className="p-2 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors shrink-0 disabled:opacity-50"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
+                      </div>
                     ) : (
-                      <p className="text-xs text-slate-400 mb-2">Brak pliku</p>
+                      <p className="text-xs text-slate-400 italic mb-4">Brak załączonego pliku PDF.</p>
                     )}
+
                     {!isFinalized && (
-                      <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400">
-                        <UploadCloud size={16}/> {isUploading ? 'Wgrywanie...' : 'Dołącz plik'}
-                        <input type="file" className="hidden" onChange={handleFileUpload} disabled={isUploading}/>
+                      <label className="relative block cursor-pointer">
+                        <input
+                          type="file"
+                          accept="application/pdf,.pdf"
+                          className="hidden"
+                          onChange={handleFileUpload}
+                          disabled={isUploading}
+                        />
+                        <div className={`w-full py-6 px-4 border-2 border-dashed rounded-2xl flex flex-col items-center justify-center gap-2 transition-colors ${
+                          isUploading
+                            ? 'border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50'
+                            : 'border-blue-200 bg-blue-50/50 hover:bg-blue-50 dark:border-blue-900/50 dark:bg-blue-900/10 dark:hover:bg-blue-900/20'
+                        }`}>
+                          <UploadCloud size={24} className="text-blue-500" />
+                          <span className="text-xs font-bold text-blue-600 dark:text-blue-400">
+                            {isUploading
+                              ? 'Wgrywanie pliku PDF...'
+                              : selectedProtocol?.file_url
+                                ? 'Kliknij, aby podmienić plik PDF'
+                                : 'Kliknij, aby dołączyć plik PDF'}
+                          </span>
+                        </div>
                       </label>
                     )}
                   </div>

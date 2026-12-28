@@ -63,3 +63,13 @@ Odbiór: przewinąć menu na niskim oknie i na telefonie; sprawdzić 4 kafelki n
     Przed wdrożeniem kodu: migracja `supabase/migrations/20261011_scores_access_edit.sql`. Bez niej interfejs pokaże pola edycji, ale zapis osoby z dostępem zakończy się błędem. Zastosowana na produkcji (`mutflmihoxndxefuxsno`) 2026-10-11 przez `npm run sb -- db query --linked -f`; po migracji `scores_write`, `set_score_limit` i `guard_score_limit` sprawdzają `has_scores_access()`, `set_score_limit` nadal niedostępne dla anon.
 
     Odbiór: kontem z nadanym dostępem zapisać ocenę i zmienić limit; kontem bez dostępu sprawdzić brak odczytu i zapisu; potwierdzić, że osoba z dostępem nie widzi panelu nadawania dostępu.
+
+# Zmiany z 2026-12-28
+
+1. Zebrania nazywają się teraz Spotkania, z podziałem na nadchodzące i odbyte. Zarząd może usuwać spotkania, a plik protokołu (tylko PDF) można podmienić lub usunąć. Plik znika z magazynu dopiero po potwierdzeniu zmiany w bazie (`lib/meetings.ts`). „Wczytaj członków” obejmuje też rolę `member`.
+2. Ukryte flagami w `lib/features.ts`, bez zmiany danych: System Motywacyjny, załączniki zadań, porządek obrad oraz pola tekstowe protokołu.
+3. Zadania: do wyboru są tylko aktywne osoby; dotychczasowy właściciel z nieaktywnym kontem pozostaje widoczny przy edycji.
+
+    Przed wdrożeniem kodu: migracja `supabase/migrations/20261228_meeting_protocols_delete_admin.sql` (`npm run sb -- db query --linked -f supabase/migrations/20261228_meeting_protocols_delete_admin.sql`). Bez niej usuwanie spotkań kończy się komunikatem o błędzie, bez utraty danych. Zastosowana na produkcji (`mutflmihoxndxefuxsno`) 2026-12-28; po migracji usuwać spotkania może tylko zarząd (`is_app_admin()`).
+
+    Odbiór: jako admin usunąć testowe spotkanie z PDF; jako członek sprawdzić brak przycisku usuwania; podmienić i usunąć plik protokołu.
