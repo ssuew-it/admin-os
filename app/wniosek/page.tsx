@@ -215,8 +215,7 @@ export default function PublicIntakePage() {
       setGeneratedNumber(result.caseNumber)
       setIsSuccess(true)
     } else {
-      setErrorMsg('Wystąpił problem z połączeniem. Spróbuj ponownie za chwilę.')
-      console.error(result.error)
+      setErrorMsg(result.error)
     }
 
     setIsSubmitting(false)

@@ -1,6 +1,7 @@
 'use server'
 
 import { after } from 'next/server'
+import { headers } from 'next/headers'
 import { createClient } from '@supabase/supabase-js'
 import { EXTERNAL_UPLOAD_PREFIX, FILES_BUCKET, externalFileError, sanitizeFileName, storagePath } from '../../lib/files'
 import { contactEmailFromDescription, externalCaseInputError } from '../../lib/request-status'
@@ -9,6 +10,7 @@ import { dispatch, supabaseStore } from '../../lib/notifications/dispatch'
 import { loadBoard } from '../../lib/notifications/load'
 import { sendEmail } from '../../lib/email'
 import { externalSubmissionConfirmationTemplate } from '../../lib/email-templates'
+import { LIMIT_MESSAGE, clientIp, withinLimit } from '../../lib/rate-limit'
 
 function getServiceClient() {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -50,6 +52,7 @@ export async function createExternalUpload(
   const problem = externalFileError(String(name), Number(size))
   if (problem) return { error: problem }
   const supabase = getServiceClient()
+  if (!await withinLimit(supabase, 'uploadIp', clientIp(await headers()), process.env.SUPABASE_SERVICE_ROLE_KEY!)) return { error: LIMIT_MESSAGE }
   const path = `${EXTERNAL_UPLOAD_PREFIX}${crypto.randomUUID()}/${sanitizeFileName(String(name))}`
   const { data, error } = await supabase.storage.from(FILES_BUCKET).createSignedUploadUrl(path)
   if (error || !data) return { error: 'Nie udało się przygotować wysyłki pliku' }
@@ -66,6 +69,11 @@ export async function submitExternalCase(payload: {
   const invalid = externalCaseInputError(payload?.title, payload?.description)
   if (invalid) return { error: invalid }
   const supabase = getServiceClient()
+
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY!
+  if (!await withinLimit(supabase, 'submitIp', clientIp(await headers()), secret)) return { error: LIMIT_MESSAGE }
+  const applicant = contactEmailFromDescription(payload.description)
+  if (applicant && !await withinLimit(supabase, 'submitEmail', applicant, secret)) return { error: LIMIT_MESSAGE }
 
   // Przyjmujemy wyłącznie pliki wysłane przez createExternalUpload (folder wnioski/ naszego magazynu)
   const attachments = (payload.attachments ?? [])

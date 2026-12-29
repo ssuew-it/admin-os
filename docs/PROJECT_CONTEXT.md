@@ -2,13 +2,13 @@
 
 ## Źródło i lokalna organizacja pracy
 
-Właściwy kod pochodzi z https://github.com/administracja-ssuew/admin-os, gałąź master, commit bazowy `2b08482`. Istnieje też gałąź main z innym układem katalogów; nie jest bazą tych zmian.
+Repozytorium: https://github.com/ssuew-it/admin-os, gałąź `master` (produkcja). Pełny opis systemu: [DOKUMENTACJA_TECHNICZNA](DOKUMENTACJA_TECHNICZNA.md). Istnieje też gałąź main z innym układem katalogów; nie używaj jej.
 
-Początkowy katalog lokalny zawierał wyłącznie stary starter. Aby zachować jego niezacommitowane zmiany, utworzono worktree `.worktrees/panel-updates` na gałęzi `changes/requested-panel-updates`. W tej sesji polecenia aplikacji wykonuj właśnie w tym worktree. Gałąź zmian: changes/requested-panel-updates. Migracje nie zostały zastosowane na produkcji.
+Początkowy katalog lokalny zawierał wyłącznie stary starter. Aby zachować jego niezacommitowane zmiany, utworzono worktree `.worktrees/panel-updates` na gałęzi `changes/requested-panel-updates`. Te zmiany są już w `master`; nową pracę zaczynaj od jego świeżej kopii.
 
 ## Architektura
 
-Next.js 16.2.1 App Router, React 19.2.4, TypeScript strict, Tailwind CSS 4, lucide-react, react-hot-toast, Supabase Auth/Postgres/Storage/Realtime. Sesja klienta korzysta z `@supabase/ssr` i cookies. Serwer odczytuje cookies przez asynchroniczne `cookies()`.
+Next.js 16.5.3 App Router, React 19.2.4, TypeScript strict, Tailwind CSS 4, lucide-react, react-hot-toast, Supabase Auth/Postgres/Storage/Realtime. Sesja klienta korzysta z `@supabase/ssr` i cookies. Serwer odczytuje cookies przez asynchroniczne `cookies()`.
 
 | Katalog/plik | Odpowiedzialność |
 | --- | --- |

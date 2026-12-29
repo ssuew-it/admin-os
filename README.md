@@ -18,8 +18,9 @@ Uzupełnij publiczny URL i klucz Supabase. Pozostałe zmienne konfigurują CRED,
 
 ## Najpierw przeczytaj
 
+- [Dokumentacja techniczna: architektura, uprawnienia, baza, wdrożenia, awarie](docs/DOKUMENTACJA_TECHNICZNA.md).
 - [Kontekst, mapa modułów i architektura](docs/PROJECT_CONTEXT.md).
-- [Zmiany z 21.09.2026 i wdrożenie migracji](docs/CHANGE_REQUESTS.md).
+- [Historia zmian i stan migracji](docs/CHANGE_REQUESTS.md).
 - [Weryfikacja i znane ograniczenia](docs/VALIDATION.md).
 - `AGENTS.md`, `PRODUCT.md`, `DESIGN.md`.
 
@@ -52,6 +53,6 @@ Bez `MAIL_GAS_URL`/`MAIL_GAS_TOKEN` e-maile są pomijane z ostrzeżeniem w logac
 
 ## Baza danych
 
-**Przed wdrożeniem zmian dostępu i formularzy zastosuj obie nowe migracje opisane w `docs/CHANGE_REQUESTS.md`.** Nie uruchamiano ich na produkcji w ramach prac nad kodem. Powiadomienia wymagają też migracji `supabase/migrations/20261007_notifications_dedupe.sql` — zastosuj ją przed wdrożeniem kodu (lista w `docs/VALIDATION.md`).
+Migracje uruchamia się ręcznie; wdrożenie na Vercelu ich nie wykonuje. Procedura: `docs/DOKUMENTACJA_TECHNICZNA.md`, stan wdrożenia: `docs/CHANGE_REQUESTS.md`.
 
 Repozytorium zawiera migracje rozszerzające istniejącą bazę, ale nie kompletny schemat startowy. Historyczne pliki mają również powtarzające się prefiksy dat. Nie zakładaj, że `supabase db reset` lub automatyczne odtworzenie wszystkich plików zadziała na pustej bazie. Najpierw sprawdź stan i historię migracji docelowego projektu Supabase.

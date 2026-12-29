@@ -86,3 +86,13 @@ Odbiór: przewinąć menu na niskim oknie i na telefonie; sprawdzić 4 kafelki n
     Migracja `supabase/migrations/20261229_board_only_access.sql` (`npm run sb -- db query --linked -f supabase/migrations/20261229_board_only_access.sql`): sprawy „Tylko Zarząd” i zadania z Tablicy Zarządu widzi zarząd i osoba prowadząca, a komentarz zmienia autor lub zarząd. Zastosowana na produkcji (`mutflmihoxndxefuxsno`) 2026-12-29; po niej członek i zarząd widzą wszystkie dotychczasowe sprawy i zadania (żadne nie było zastrzeżone), a konta oczekujące i nieaktywne żadnych.
 
     Odbiór: reset hasła z prawdziwego e-maila; konto oczekujące nie otwiera CRED; zmiana statusu w CRED pojawia się w `audit_log`.
+
+# Zabezpieczenia w bazie i limit zgłoszeń (2026-12-29)
+
+1. Zamkniętego protokołu i jego pliku PDF nie można zmienić; zamyka go tylko zarząd, a spotkanie nadal może usunąć. Uchwałę zatwierdza inna osoba niż autor, bez zmiany treści. Dotąd pilnował tego tylko interfejs. Migracja `supabase/migrations/20261229_lock_protocols_decisions.sql`, niezależna od wdrożenia kodu.
+2. Publiczny formularz: na godzinę 20 wniosków i 60 plików z jednego adresu IP oraz 5 wniosków na jeden e-mail (`lib/rate-limit.ts`). Formularz pokazuje teraz właściwy powód błędu. Migracja `supabase/migrations/20261229_form_rate_limit.sql`; bez niej formularz działa bez limitu.
+3. `docs/DOKUMENTACJA_TECHNICZNA.md`: opis systemu dla osób rozwijających i utrzymujących.
+
+    Obie migracje: **nieuruchomione na produkcji**.
+
+    Odbiór: zamknąć testowy protokół i sprawdzić, że nie da się go edytować, a zarząd może go usunąć; zgłosić uchwałę i zatwierdzić ją drugim kontem zarządu; złożyć testowy wniosek.
