@@ -112,6 +112,7 @@ export default function MeetingsPage() {
     if (data) setAllUsers(data)
   }, [])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- pobranie danych przy wejściu na ekran
   useEffect(() => { fetchProtocols(); fetchUsers() }, [fetchProtocols, fetchUsers])
 
   // ─── OPEN / CLOSE DRAWER ──────────────────────────────────────────────────

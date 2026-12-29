@@ -24,6 +24,7 @@ export default function ScoresAccessPanel() {
       setError('Nie udało się pobrać uprawnień. Spróbuj ponownie.')
     } finally { setLoading(false) }
   }, [])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- pobranie danych przy wejściu na ekran
   useEffect(() => { void load() }, [load])
 
   const toggle = async (user: AccessUser) => {
