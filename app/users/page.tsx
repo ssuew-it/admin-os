@@ -8,6 +8,7 @@ import toast from 'react-hot-toast'
 import { logAudit } from '../../lib/audit'
 import { notify } from '../../lib/notify'
 import { ListSkeleton } from '../../components/Skeleton'
+import UserMedal from '../../components/UserMedal'
 
 export default function UsersPage() {
   const [users, setUsers] = useState<any[]>([])
@@ -21,7 +22,8 @@ export default function UsersPage() {
     last_name: '',
     system_role: '',
     org_function: '',
-    tags: [] as string[]
+    tags: [] as string[],
+    task_medal: null as 1 | 2 | 3 | null
   })
 
   useEffect(() => {
@@ -54,7 +56,8 @@ export default function UsersPage() {
         last_name: editForm.last_name,
         system_role: editForm.system_role,
         org_function: editForm.org_function,
-        tags: editForm.tags
+        tags: editForm.tags,
+        task_medal: editForm.task_medal
       })
       .eq('id', selectedUser.id)
       .select('id')
@@ -113,7 +116,8 @@ export default function UsersPage() {
       // Zatwierdzenie oczekującego i przywrócenie zawieszonego domyślnie nadaje rolę członka
       system_role: ['pending', 'inactive'].includes(user.system_role) ? 'member' : user.system_role,
       org_function: user.org_function || '',
-      tags: user.tags || []
+      tags: user.tags || [],
+      task_medal: (user.task_medal === 1 || user.task_medal === 2 || user.task_medal === 3) ? user.task_medal : null
     })
   }
 
@@ -222,9 +226,10 @@ export default function UsersPage() {
                         {user.first_name.charAt(0)}{user.last_name.charAt(0)}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-bold text-slate-900 dark:text-white truncate">
-                          {user.first_name} {user.last_name} 
-                          {user.system_role === 'admin' || user.system_role === 'superadmin' ? <span className="ml-2 text-[10px] bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 px-2 py-0.5 rounded-full uppercase">Zarząd</span> : ''}
+                        <p className="font-bold text-slate-900 dark:text-white truncate flex items-center gap-2 flex-wrap">
+                          <span>{user.first_name} {user.last_name}</span>
+                          <UserMedal medal={user.task_medal} />
+                          {user.system_role === 'admin' || user.system_role === 'superadmin' ? <span className="text-[10px] bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 px-2 py-0.5 rounded-full uppercase">Zarząd</span> : ''}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                           <Mail size={12}/> {user.org_function || user.email}
@@ -335,6 +340,34 @@ export default function UsersPage() {
                         </select>
                       </div>
 
+                      <div>
+                        <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1.5">Order Taskowicza (ex aequo)</label>
+                        <div className="grid grid-cols-4 gap-2">
+                          {[
+                            { value: null, label: 'Brak' },
+                            { value: 1 as const, label: '🥇 1. miejsce' },
+                            { value: 2 as const, label: '🥈 2. miejsce' },
+                            { value: 3 as const, label: '🥉 3. miejsce' },
+                          ].map((opt) => {
+                            const active = editForm.task_medal === opt.value
+                            return (
+                              <button
+                                key={String(opt.value)}
+                                type="button"
+                                onClick={() => setEditForm({ ...editForm, task_medal: opt.value })}
+                                className={`py-2 px-2 rounded-lg text-xs font-bold border transition-all ${
+                                  active
+                                    ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-500 text-blue-700 dark:text-blue-300 ring-1 ring-blue-500/30'
+                                    : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-700">
                         <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2 flex items-center gap-1"><Tag size={14}/> Tagi Kompetencji</label>
                         <div className="flex flex-wrap gap-2 mb-3">
@@ -369,8 +402,9 @@ export default function UsersPage() {
                     <div className="w-24 h-24 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-3xl mb-4 shadow-inner">
                       {selectedUser.first_name.charAt(0)}{selectedUser.last_name.charAt(0)}
                     </div>
-                    <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white mb-1">
-                      {selectedUser.first_name} {selectedUser.last_name}
+                    <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white mb-1 flex items-center justify-center gap-2 flex-wrap">
+                      <span>{selectedUser.first_name} {selectedUser.last_name}</span>
+                      <UserMedal medal={selectedUser.task_medal} size="md" />
                     </h2>
                     <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-6">{selectedUser.org_function || 'Członek Zespołu'}</p>
                     

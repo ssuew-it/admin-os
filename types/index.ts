@@ -9,6 +9,7 @@ export interface AppUser {
   system_role: SystemRole
   org_function: string | null
   tags: string[]
+  task_medal?: 1 | 2 | 3 | null
   created_at: string
   // relacje
 }

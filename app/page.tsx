@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { supabase } from '../lib/supabase'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import Sidebar from '../components/Sidebar'
+import UserMedal from '../components/UserMedal'
 import { Briefcase, CheckSquare, TrendingUp, Clock, AlertCircle, ArrowRight, User, ListTodo, Inbox } from 'lucide-react'
 import Link from 'next/link'
 import type { Case, Task, TaskStatus } from '../types'
@@ -178,8 +179,9 @@ export default function DashboardPage() {
       <div className="flex-1 md:ml-64 p-8 pt-16 md:pt-8 overflow-y-auto custom-scrollbar">
 
         <div className="mb-10">
-          <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white mb-2 transition-colors">
-            Witaj w Centrum Dowodzenia{currentUser ? `, ${currentUser.first_name}` : ''}! 👋
+          <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white mb-2 transition-colors flex items-center gap-3 flex-wrap">
+            <span>Witaj w Centrum Dowodzenia{currentUser ? `, ${currentUser.first_name}` : ''}! 👋</span>
+            <UserMedal medal={currentUser?.task_medal} size="md" />
           </h1>
           <p className="text-slate-500 dark:text-slate-400 font-medium">Oto przegląd sytuacji operacyjnej Komisji na dzisiaj.</p>
         </div>

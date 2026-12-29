@@ -12,6 +12,7 @@ import { notify } from '../../lib/notify'
 import { BoardSkeleton, TableSkeleton } from '../../components/Skeleton'
 import { isOverdueTask, isVisibleOnBoard, localDateString } from '../../lib/dashboard'
 import { TASK_ATTACHMENTS_ENABLED } from '../../lib/features'
+import UserMedal from '../../components/UserMedal'
 
 export default function TasksPage() {
   const { user: currentUser, isAdmin } = useCurrentUser()
@@ -304,6 +305,7 @@ export default function TasksPage() {
               <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
                 <div className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-[9px] shrink-0">{task.owner ? `${task.owner.first_name.charAt(0)}${task.owner.last_name.charAt(0)}` : '?'}</div>
                 <span className="truncate max-w-[80px]">{task.owner ? task.owner.first_name : 'Brak'}</span>
+                {task.owner && <UserMedal medal={users.find((u: any) => u.id === task.owner_id)?.task_medal} />}
               </div>
             )}
           </div>
@@ -475,7 +477,7 @@ export default function TasksPage() {
                   {selectedTask.description && <p className="text-sm text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-800 p-3 rounded-xl border border-slate-200 dark:border-slate-700 whitespace-pre-wrap">{selectedTask.description}</p>}
                   
                   <div className="flex flex-wrap gap-4 mt-4 text-xs font-bold text-slate-500 dark:text-slate-400">
-                    <div className="flex items-center gap-1.5"><User size={14}/> {selectedTask.owner ? `${selectedTask.owner.first_name} ${selectedTask.owner.last_name}` : <span className="text-orange-500">Nieprzypisane</span>}</div>
+                    <div className="flex items-center gap-1.5"><User size={14}/> {selectedTask.owner ? <span className="inline-flex items-center gap-1.5">{selectedTask.owner.first_name} {selectedTask.owner.last_name} <UserMedal medal={users.find((u: any) => u.id === selectedTask.owner_id)?.task_medal} /></span> : <span className="text-orange-500">Nieprzypisane</span>}</div>
                     {selectedTask.deadline && <div className="flex items-center gap-1.5 text-orange-600 dark:text-orange-400"><Clock size={14}/> Termin: {selectedTask.deadline}</div>}
                   </div>
 
