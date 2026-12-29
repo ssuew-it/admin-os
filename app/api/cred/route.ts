@@ -1,9 +1,9 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { logAudit } from '../../../lib/audit'
+import { isActiveMember, isBoard } from '../../../lib/notifications/events'
+import { CRED_MUTATIONS, credReadParams } from '../../../lib/cred-access'
 
-const MUTATION_ACTIONS = ['setStatus', 'setOwner', 'setSLA', 'addNote']
-
-type AdminRow = { id: string; system_role: string }
+type ProfileRow = { id: string; system_role: string }
 
 // Klient działa w imieniu zalogowanego użytkownika, więc zapytania podlegają RLS jak w przeglądarce
 function makeSupabase(token: string) {
@@ -26,16 +26,10 @@ async function authorizeUser(request: Request) {
   return { user, supabase, error: null }
 }
 
-// ─── Pomocnicza: sprawdzenie roli admin/superadmin ────────────────────────────
-async function requireAdmin(supabase: SupabaseClient, email: string): Promise<AdminRow | null> {
-  const { data } = await (supabase as SupabaseClient<any>)
-    .from('users')
-    .select('system_role, id')
-    .eq('email', email)
-    .single() as { data: AdminRow | null }
-
-  if (!data || !['admin', 'superadmin'].includes(data.system_role)) return null
-  return data
+// ─── Pomocnicza: profil z rolą (samo zalogowanie nie wystarcza — konto może czekać na zatwierdzenie) ───
+async function loadProfile(supabase: SupabaseClient, email: string): Promise<ProfileRow | null> {
+  const { data } = await supabase.from('users').select('system_role, id').eq('email', email).maybeSingle()
+  return data as ProfileRow | null
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -44,37 +38,36 @@ async function requireAdmin(supabase: SupabaseClient, email: string): Promise<Ad
    ═══════════════════════════════════════════════════════════════ */
 export async function GET(request: Request) {
   try {
-    const { user, error } = await authorizeUser(request)
+    const { user, supabase, error } = await authorizeUser(request)
     if (error || !user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const profile = await loadProfile(supabase, user.email!)
+    if (!isActiveMember(profile?.system_role)) {
+      return Response.json({ error: 'Konto nie jest aktywne.' }, { status: 403 })
     }
 
     const { searchParams } = new URL(request.url)
     const action = searchParams.get('action') || ''
 
-    // Stara ścieżka bez action — publiczny status (znak)
-    // Przekazujemy bezpośrednio bez tokenu admin (CRA to robi samo)
-    if (!action) {
-      const credApiUrl = process.env.CRED_API_URL
-      const qs = new URLSearchParams(Object.fromEntries(searchParams.entries())).toString()
-      const res = await fetch(`${credApiUrl}?${qs}`)
-      return Response.json(await res.json())
-    }
-
     // Blokuj mutacje przez GET
-    if (MUTATION_ACTIONS.includes(action)) {
+    if (CRED_MUTATIONS.includes(action)) {
       return Response.json(
         { error: `Akcja "${action}" wymaga metody POST. Zaktualizuj wywołanie po stronie frontendu.` },
         { status: 405 }
       )
     }
 
-    // Read-only: list, getCase
+    // Read-only: wyłącznie list i getCase — token CRED nie może obsłużyć innych akcji
+    const params = credReadParams(searchParams)
+    if (!params) return Response.json({ error: `Nieznana akcja: "${action}"` }, { status: 400 })
+
     const credApiUrl = process.env.CRED_API_URL
     const credToken  = process.env.CRED_TOKEN
 
     const qs = new URLSearchParams({
-      ...Object.fromEntries(searchParams.entries()),
+      ...params,
       token: credToken!,
       autor: user.email!,
     }).toString()
@@ -102,13 +95,13 @@ export async function POST(request: Request) {
     const body   = await request.json()
     const action = body.action || ''
 
-    if (!MUTATION_ACTIONS.includes(action)) {
+    if (!CRED_MUTATIONS.includes(action)) {
       return Response.json({ error: `Nieznana akcja: "${action}"` }, { status: 400 })
     }
 
     // Wymagana rola admin/superadmin dla mutacji
-    const userData = await requireAdmin(supabase, user.email!)
-    if (!userData) {
+    const userData = await loadProfile(supabase, user.email!)
+    if (!userData || !isBoard(userData.system_role)) {
       return Response.json(
         { error: 'Brak uprawnień. Wymagana rola: Admin.' },
         { status: 403 }
@@ -139,7 +132,7 @@ export async function POST(request: Request) {
         entityType: 'cred_case',
         entityId:   body.znak || '',
         newValue:   body,
-      })
+      }, supabase)
     }
 
     return Response.json(data)

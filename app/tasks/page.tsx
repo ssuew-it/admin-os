@@ -10,7 +10,7 @@ import toast from 'react-hot-toast'
 import type { Task, TaskStatus, AppUser, Case } from '../../types'
 import { notify } from '../../lib/notify'
 import { BoardSkeleton, TableSkeleton } from '../../components/Skeleton'
-import { isVisibleOnBoard } from '../../lib/dashboard'
+import { isOverdueTask, isVisibleOnBoard, localDateString } from '../../lib/dashboard'
 import { TASK_ATTACHMENTS_ENABLED } from '../../lib/features'
 
 export default function TasksPage() {
@@ -255,7 +255,7 @@ export default function TasksPage() {
   ]
 
   const TaskCard = ({ task }: { task: any }) => {
-    const isOverdue = task.deadline && new Date(task.deadline) < new Date() && task.status !== 'done'
+    const isOverdue = isOverdueTask(task, localDateString(new Date()))
     const isUnassigned = !task.owner_id
 
     return (

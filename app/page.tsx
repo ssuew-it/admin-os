@@ -11,7 +11,8 @@ import type { Case, Task, TaskStatus } from '../types'
 import { DashboardSkeleton } from '../components/Skeleton'
 import EmptyState from '../components/EmptyState'
 import toast from 'react-hot-toast'
-import { isUrgentTask, isVisibleOnBoard, localDateString, sortTasksForOverview } from '../lib/dashboard'
+import { isOverdueTask, isUrgentTask, isVisibleOnBoard, localDateString, sortTasksForOverview, startOfWeek } from '../lib/dashboard'
+import { caseLink, taskLink } from '../lib/notifications/events'
 
 const STATUS_LABEL: Record<TaskStatus, string> = { to_do: 'Do zrobienia', in_progress: 'W toku', done: 'Zrobione' }
 const STATUS_BADGE: Record<TaskStatus, string> = {
@@ -57,14 +58,10 @@ export default function DashboardPage() {
   const fetchDashboardData = async () => {
     setLoading(true)
 
-    const today = new Date()
-    const startOfWeek = new Date(today)
-    startOfWeek.setDate(today.getDate() - today.getDay() + 1) // poniedziałek
-
     const [activeCasesRes, pendingTasksRes, completedTasksRes, tasksRes, requestsRes] = await Promise.all([
       supabase.from('cases').select('*', { count: 'exact', head: true }).neq('status', 'closed'),
       supabase.from('tasks').select('*', { count: 'exact', head: true }).neq('status', 'done'),
-      supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('status', 'done').gte('created_at', startOfWeek.toISOString()),
+      supabase.from('tasks').select('*', { count: 'exact', head: true }).eq('status', 'done').gte('created_at', startOfWeek(new Date()).toISOString()),
       supabase.from('tasks').select('*, owner:users!tasks_owner_id_fkey(first_name, last_name)'),
       // Zsyp z Biura Podawczego: wnioski z formularza, jeszcze nie podjęte
       supabase.from('cases').select('id, case_number, title, created_at')
@@ -137,11 +134,11 @@ export default function DashboardPage() {
   )
 
   const TaskRow = ({ task, showOwner = false, tone = 'default' }: { task: Task; showOwner?: boolean; tone?: 'default' | 'danger' }) => {
-    const isOverdue = !!task.deadline && task.deadline.slice(0, 10) < todayStr && task.status !== 'done'
+    const isOverdue = isOverdueTask(task, todayStr)
     const owner = task.owner ?? null
     return (
       <Link
-        href="/tasks"
+        href={taskLink(task.id)}
         className={`flex items-center justify-between gap-3 p-3 mb-2 rounded-xl border transition-colors group ${
           tone === 'danger'
             ? 'bg-white dark:bg-slate-900/60 border-red-200 dark:border-red-900/60 hover:border-red-400 dark:hover:border-red-700'
@@ -220,7 +217,7 @@ export default function DashboardPage() {
 
               <ListTile title="Nowe wnioski" icon={Inbox} iconClass="text-orange-500" count={newRequests.length} href="/cases" linkLabel="Rejestr Spraw">
                 {newRequests.length > 0 ? newRequests.map(c => (
-                  <Link key={c.id} href="/cases" className="block p-3 mb-2 rounded-xl border border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors group">
+                  <Link key={c.id} href={caseLink(c.id)} className="block p-3 mb-2 rounded-xl border border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors group">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[10px] text-blue-600 dark:text-blue-400 font-bold">{c.case_number}</span>
                       <span className="text-[11px] font-bold text-slate-400 shrink-0">{new Date(c.created_at).toLocaleDateString('pl-PL')}</span>

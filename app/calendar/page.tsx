@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import Sidebar from '../../components/Sidebar'
 import { CalendarSkeleton } from '../../components/Skeleton'
+import { localDateString, monthRange } from '../../lib/dashboard'
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Clock, CheckSquare, Briefcase, Users } from 'lucide-react'
 
 export default function CalendarPage() {
@@ -20,16 +21,14 @@ export default function CalendarPage() {
     setLoading(true)
     
     // Obliczamy początek i koniec obecnego miesiąca, żeby nie pobierać całej bazy
-    const year = currentDate.getFullYear()
-    const month = currentDate.getMonth()
-    const firstDay = new Date(year, month, 1).toISOString().split('T')[0]
-    const lastDay = new Date(year, month + 1, 0).toISOString().split('T')[0]
+    const { first: firstDay, last: lastDay } = monthRange(currentDate)
+    const nextMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1)
 
-    // 1. Pobieramy Spotkania
-    const { data: meetings } = await supabase.from('meetings')
-      .select('id, title, meeting_date, meeting_time')
-      .gte('meeting_date', firstDay)
-      .lte('meeting_date', lastDay)
+    // 1. Pobieramy Spotkania (zakładka Spotkania zapisuje je w meeting_protocols)
+    const { data: meetings } = await supabase.from('meeting_protocols')
+      .select('id, title, date')
+      .gte('date', firstDay)
+      .lte('date', lastDay)
 
     // 2. Pobieramy Zadania (deadline)
     const { data: tasks } = await supabase.from('tasks')
@@ -40,20 +39,20 @@ export default function CalendarPage() {
     // 3. Pobieramy Sprawy (data otwarcia) - dla uproszczenia bierzemy created_at
     const { data: cases } = await supabase.from('cases')
       .select('id, title, created_at, status')
-      .gte('created_at', `${firstDay}T00:00:00.000Z`)
-      .lte('created_at', `${lastDay}T23:59:59.999Z`)
+      .gte('created_at', new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).toISOString())
+      .lt('created_at', nextMonthStart.toISOString())
 
     // Formatujemy wszystko do jednej, wspólnej tablicy wydarzeń
     const allEvents: any[] = []
     
     if (meetings) {
-      meetings.forEach(m => allEvents.push({ id: `m-${m.id}`, date: m.meeting_date, title: m.title, type: 'meeting', time: m.meeting_time }))
+      meetings.forEach(m => allEvents.push({ id: `m-${m.id}`, date: m.date, title: m.title, type: 'meeting' }))
     }
     if (tasks) {
       tasks.forEach(t => allEvents.push({ id: `t-${t.id}`, date: t.deadline, title: t.title, type: 'task', status: t.status }))
     }
     if (cases) {
-      cases.forEach(c => allEvents.push({ id: `c-${c.id}`, date: c.created_at.split('T')[0], title: c.title, type: 'case', status: c.status }))
+      cases.forEach(c => allEvents.push({ id: `c-${c.id}`, date: localDateString(new Date(c.created_at)), title: c.title, type: 'case', status: c.status }))
     }
 
     setEvents(allEvents)

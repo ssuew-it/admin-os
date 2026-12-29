@@ -17,17 +17,12 @@ export default function LoginPage() {
 
   const [formData, setFormData] = useState({ email: '', password: '', newPassword: '', confirmPassword: '' })
 
-  // Wykrywamy token recovery z URL po kliknięciu linku resetującego
+  // Link resetujący wraca z ?code=… (PKCE), nie z #type=recovery — rozpoznaje go zdarzenie klienta Supabase
   useEffect(() => {
-    const hash = window.location.hash
-    if (hash.includes('type=recovery') || hash.includes('type=signup')) {
-      // Supabase automatycznie ustawi sesję z URL hash — czekamy chwilę
-      supabase.auth.onAuthStateChange((event) => {
-        if (event === 'PASSWORD_RECOVERY') {
-          setView('new_password')
-        }
-      })
-    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') setView('new_password')
+    })
+    return () => subscription.unsubscribe()
   }, [])
 
   const switchView = (next: View) => {
@@ -55,15 +50,18 @@ export default function LoginPage() {
       }
 
     } else if (view === 'register') {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: formData.email,
         password: formData.password,
       })
       if (error) {
         setErrorMsg('Błąd rejestracji: ' + error.message)
+      } else if (data.session) {
+        // Potwierdzanie adresu wyłączone: konto jest od razu zalogowane i czeka na zatwierdzenie (AuthGuard)
+        router.push('/')
       } else {
+        switchView('login') // czyści komunikaty, dlatego przed setSuccessMsg
         setSuccessMsg('Konto utworzone! Sprawdź skrzynkę e-mail i potwierdź adres, a następnie zaloguj się i poczekaj na weryfikację przez Zarząd.')
-        switchView('login')
       }
 
     } else if (view === 'reset') {
@@ -91,8 +89,8 @@ export default function LoginPage() {
       if (error) {
         setErrorMsg('Błąd ustawiania hasła: ' + error.message)
       } else {
-        setSuccessMsg('Hasło zostało zmienione. Możesz się teraz zalogować.')
         switchView('login')
+        setSuccessMsg('Hasło zostało zmienione. Możesz się teraz zalogować.')
       }
     }
 

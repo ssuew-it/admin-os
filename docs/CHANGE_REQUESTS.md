@@ -73,3 +73,15 @@ Odbiór: przewinąć menu na niskim oknie i na telefonie; sprawdzić 4 kafelki n
     Przed wdrożeniem kodu: migracja `supabase/migrations/20261228_meeting_protocols_delete_admin.sql` (`npm run sb -- db query --linked -f supabase/migrations/20261228_meeting_protocols_delete_admin.sql`). Bez niej usuwanie spotkań kończy się komunikatem o błędzie, bez utraty danych. Zastosowana na produkcji (`mutflmihoxndxefuxsno`) 2026-12-28; po migracji usuwać spotkania może tylko zarząd (`is_app_admin()`).
 
     Odbiór: jako admin usunąć testowe spotkanie z PDF; jako członek sprawdzić brak przycisku usuwania; podmienić i usunąć plik protokołu.
+
+# Audyt z 2026-12-29
+
+1. Publiczny kalendarz przy wniosku pokazuje same terminy posiedzeń; wcześniej zwracał bez logowania tytuły spotkań i otwartych zadań. Na telefonie formularz jest nad kalendarzem.
+2. CRED: odczyt wymaga aktywnego konta (wcześniej wystarczała sama rejestracja) i przyjmuje tylko akcje `list` oraz `getCase` (`lib/cred-access.ts`). Zmiany w CRED trafiają do `audit_log`; wcześniej RLS odrzucał te wpisy po cichu.
+3. Logowanie: link resetujący hasło otwiera formularz nowego hasła; komunikaty po rejestracji i zmianie hasła nie znikają.
+4. Kalendarz czyta spotkania z `meeting_protocols` i obejmuje ostatni dzień miesiąca. Zadanie jest po terminie dopiero następnego dnia. Licznik tygodnia działa w niedzielę.
+5. Panel Główny: kliknięcie zadania lub wniosku otwiera jego szczegóły. Archiwizacja: błąd zapisu nie jest już zgłaszany jako sukces.
+
+    Migracja `supabase/migrations/20261229_board_only_access.sql` (`npm run sb -- db query --linked -f supabase/migrations/20261229_board_only_access.sql`): sprawy „Tylko Zarząd” i zadania z Tablicy Zarządu widzi zarząd i osoba prowadząca, a komentarz zmienia autor lub zarząd. Niezależna od wdrożenia kodu. Nie uruchamiano jej na produkcji.
+
+    Odbiór: reset hasła z prawdziwego e-maila; konto oczekujące nie otwiera CRED; zmiana statusu w CRED pojawia się w `audit_log`.

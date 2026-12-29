@@ -97,7 +97,7 @@ function SuccessView({ generatedNumber, resetForm }: { generatedNumber: string; 
 export default function PublicIntakePage() {
   const [currentDate, setCurrentDate] = useState(new Date())
   const [selectedDate, setSelectedDate] = useState(toDateStr(new Date()))
-  const [events, setEvents] = useState<{ id: string; title: string; date: string; time?: string; type?: 'meeting' | 'task' }[]>([])
+  const [events, setEvents] = useState<{ id: string; title: string; date: string; time?: string; type?: 'meeting' }[]>([])
   const [calendarLoading, setCalendarLoading] = useState(true)
 
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -247,7 +247,7 @@ export default function PublicIntakePage() {
         <p className="text-slate-400 mt-2 font-medium max-w-sm mx-auto text-sm">Złóż Oficjalny Wniosek lub Zapytanie Operacyjne</p>
       </div>
 
-      <div className="flex-1 w-full max-w-6xl flex gap-8 overflow-hidden relative z-10">
+      <div className="flex-1 w-full max-w-6xl flex flex-col-reverse lg:flex-row gap-8 lg:overflow-hidden relative z-10">
 
         {/* ── LEWA: KALENDARZ ────────────────────────────────────────────────── */}
         <div className="flex-[2] bg-white dark:bg-slate-800 rounded-[28px] shadow-2xl border border-gray-100 dark:border-slate-700 flex flex-col overflow-hidden softly-lifted">
@@ -297,8 +297,8 @@ export default function PublicIntakePage() {
                     isToday ? 'bg-blue-600 text-white shadow-md' : isSelected ? 'text-blue-700 dark:text-blue-400 font-extrabold' : 'text-gray-700 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400'
                   }`}>{day}</span>
                   <div className="absolute bottom-1.5 left-2 flex flex-wrap gap-0.5">
-                    {dayEvents.slice(0, 4).map((ev, i) => (
-                      <div key={i} className={`w-1.5 h-1.5 rounded-full ${ev.type === 'task' ? 'bg-green-500' : 'bg-orange-500'}`} />
+                    {dayEvents.slice(0, 4).map((_, i) => (
+                      <div key={i} className="w-1.5 h-1.5 rounded-full bg-orange-500" />
                     ))}
                     {dayEvents.length > 4 && <div className="w-1.5 h-1.5 rounded-full bg-gray-300 dark:bg-slate-500" />}
                   </div>
@@ -317,9 +317,8 @@ export default function PublicIntakePage() {
                 <div className="space-y-1">
                   {selectedDayEvents.map(ev => (
                     <div key={ev.id} className="flex items-center gap-2">
-                      <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${ev.type === 'task' ? 'bg-green-500' : 'bg-orange-500'}`} />
+                      <div className="w-1.5 h-1.5 rounded-full shrink-0 bg-orange-500" />
                       <span className="text-xs font-bold text-gray-700 dark:text-slate-200 truncate">{ev.title}</span>
-                      {ev.type === 'task' && <span className="text-[9px] text-green-600 dark:text-green-400 font-bold shrink-0">DDL</span>}
                     </div>
                   ))}
                 </div>
@@ -339,10 +338,6 @@ export default function PublicIntakePage() {
               Posiedzenie
             </div>
             <div className="flex items-center gap-1.5 text-[10px] text-gray-500 dark:text-slate-400 font-bold uppercase tracking-wider">
-              <div className="w-2 h-2 rounded-full bg-green-500" />
-              Deadline zadania
-            </div>
-            <div className="flex items-center gap-1.5 text-[10px] text-gray-500 dark:text-slate-400 font-bold uppercase tracking-wider">
               <div className="w-5 h-5 rounded-full bg-blue-600 flex items-center justify-center">
                 <span className="text-white text-[8px] font-extrabold">D</span>
               </div>
@@ -352,7 +347,7 @@ export default function PublicIntakePage() {
         </div>
 
         {/* ── PRAWA: FORMULARZ ──────────────────────────────────────────────── */}
-        <div className="flex-1 bg-white dark:bg-slate-800 rounded-[28px] shadow-2xl border border-gray-100 dark:border-slate-700 flex flex-col overflow-hidden max-w-sm softly-lifted">
+        <div className="flex-1 bg-white dark:bg-slate-800 rounded-[28px] shadow-2xl border border-gray-100 dark:border-slate-700 flex flex-col overflow-hidden w-full lg:max-w-sm softly-lifted">
           <div className="p-6 md:p-8 flex-1 overflow-y-auto custom-scrollbar flex flex-col h-full">
 
             {isSuccess ? (
