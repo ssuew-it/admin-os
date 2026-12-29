@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { supabase } from '../lib/supabase'
 import { Moon, Sun, LogOut, FileText, Lightbulb, Menu, X, Palette } from 'lucide-react'
 import NotificationBell from './NotificationBell'
+import { Logo } from './Logo'
 import ThemeCustomizerModal from './ThemeCustomizerModal'
 import { useScoresAccess } from '../hooks/useScoresAccess'
 import { SCORES_PANEL_ENABLED } from '../lib/features'
@@ -104,8 +105,8 @@ export default function Sidebar() {
         <div className="p-6 border-b border-slate-800 shrink-0">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-2xl font-extrabold text-blue-500 tracking-wider">AdminOS</h2>
-              <p className="text-xs text-slate-400 mt-1 uppercase tracking-widest font-bold">Wrocław</p>
+              <Logo className="h-8 w-auto" />
+              <p className="text-xs text-slate-400 mt-2 uppercase tracking-widest font-bold">Wrocław</p>
             </div>
             <div className="flex items-center gap-2">
               <NotificationBell />

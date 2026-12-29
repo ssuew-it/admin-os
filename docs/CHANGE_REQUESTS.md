@@ -81,7 +81,8 @@ Odbiór: przewinąć menu na niskim oknie i na telefonie; sprawdzić 4 kafelki n
 3. Logowanie: link resetujący hasło otwiera formularz nowego hasła; komunikaty po rejestracji i zmianie hasła nie znikają.
 4. Kalendarz czyta spotkania z `meeting_protocols` i obejmuje ostatni dzień miesiąca. Zadanie jest po terminie dopiero następnego dnia. Licznik tygodnia działa w niedzielę.
 5. Panel Główny: kliknięcie zadania lub wniosku otwiera jego szczegóły. Archiwizacja: błąd zapisu nie jest już zgłaszany jako sukces.
+6. Logo: teczka z wyciętą literą A (`components/Logo.tsx`) w menu, na logowaniu i stronach wniosku, w e-mailach (`public/logo-email.png`) i jako ikona strony. W aplikacji przejmuje akcent z „Kolorystyki”.
 
-    Migracja `supabase/migrations/20261229_board_only_access.sql` (`npm run sb -- db query --linked -f supabase/migrations/20261229_board_only_access.sql`): sprawy „Tylko Zarząd” i zadania z Tablicy Zarządu widzi zarząd i osoba prowadząca, a komentarz zmienia autor lub zarząd. Niezależna od wdrożenia kodu. Nie uruchamiano jej na produkcji.
+    Migracja `supabase/migrations/20261229_board_only_access.sql` (`npm run sb -- db query --linked -f supabase/migrations/20261229_board_only_access.sql`): sprawy „Tylko Zarząd” i zadania z Tablicy Zarządu widzi zarząd i osoba prowadząca, a komentarz zmienia autor lub zarząd. Zastosowana na produkcji (`mutflmihoxndxefuxsno`) 2026-12-29; po niej członek i zarząd widzą wszystkie dotychczasowe sprawy i zadania (żadne nie było zastrzeżone), a konta oczekujące i nieaktywne żadnych.
 
     Odbiór: reset hasła z prawdziwego e-maila; konto oczekujące nie otwiera CRED; zmiana statusu w CRED pojawia się w `audit_log`.

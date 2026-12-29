@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useRouter } from 'next/navigation'
+import { Logo } from '../../components/Logo'
 import { Lock, Mail, Loader2, ShieldCheck, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react'
 
 type View = 'login' | 'register' | 'reset' | 'new_password'
@@ -116,11 +117,8 @@ export default function LoginPage() {
 
       <div className="w-full max-w-md relative z-10">
         <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-blue-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-blue-500/30">
-            <ShieldCheck size={32} />
-          </div>
-          <h1 className="text-3xl font-extrabold text-white tracking-wider">AdminOS</h1>
-          <p className="text-slate-400 mt-2 font-medium">System Weryfikacji Komisji</p>
+          <h1><Logo className="h-14 w-auto mx-auto" /></h1>
+          <p className="text-slate-400 mt-4 font-medium">System Weryfikacji Komisji</p>
         </div>
 
         <div className="bg-white p-8 rounded-3xl shadow-2xl border border-slate-100 softly-lifted">

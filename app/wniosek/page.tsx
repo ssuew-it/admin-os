@@ -4,11 +4,12 @@ import { useState, useEffect, useCallback } from 'react'
 import FileUpload from '../../components/FileUpload'
 import type { UploadedFile } from '../../components/FileUpload'
 import {
-  Briefcase, Send, CheckCircle, AlertCircle, Loader2,
+  Send, CheckCircle, AlertCircle, Loader2,
   ChevronLeft, ChevronRight, Phone, Search, Copy, Check,
   CalendarDays,
 } from 'lucide-react'
 import Link from 'next/link'
+import { LogoMark } from '../../components/Logo'
 import { fetchPublicCalendarEvents, submitExternalCase } from '../actions/externalCase'
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
@@ -240,7 +241,7 @@ export default function PublicIntakePage() {
       {/* Header */}
       <div className="text-center mb-8 max-w-lg w-full shrink-0 relative z-10">
         <div className="w-14 h-14 bg-blue-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-blue-500/30">
-          <Briefcase size={28} />
+          <LogoMark className="w-9 h-9" />
         </div>
         <p className="text-xs text-slate-400 uppercase tracking-widest mb-1">Komisja Weryfikacyjna</p>
         <h1 className="text-3xl font-extrabold text-blue-500 tracking-wider">BIURO PODAWCZE</h1>
