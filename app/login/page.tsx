@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useRouter } from 'next/navigation'
+import { Logo } from '../../components/Logo'
 import { Lock, Mail, Loader2, ShieldCheck, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react'
 
 type View = 'login' | 'register' | 'reset' | 'new_password'
@@ -17,17 +18,12 @@ export default function LoginPage() {
 
   const [formData, setFormData] = useState({ email: '', password: '', newPassword: '', confirmPassword: '' })
 
-  // Wykrywamy token recovery z URL po kliknięciu linku resetującego
+  // Link resetujący wraca z ?code=… (PKCE), nie z #type=recovery — rozpoznaje go zdarzenie klienta Supabase
   useEffect(() => {
-    const hash = window.location.hash
-    if (hash.includes('type=recovery') || hash.includes('type=signup')) {
-      // Supabase automatycznie ustawi sesję z URL hash — czekamy chwilę
-      supabase.auth.onAuthStateChange((event) => {
-        if (event === 'PASSWORD_RECOVERY') {
-          setView('new_password')
-        }
-      })
-    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') setView('new_password')
+    })
+    return () => subscription.unsubscribe()
   }, [])
 
   const switchView = (next: View) => {
@@ -55,15 +51,18 @@ export default function LoginPage() {
       }
 
     } else if (view === 'register') {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: formData.email,
         password: formData.password,
       })
       if (error) {
         setErrorMsg('Błąd rejestracji: ' + error.message)
+      } else if (data.session) {
+        // Potwierdzanie adresu wyłączone: konto jest od razu zalogowane i czeka na zatwierdzenie (AuthGuard)
+        router.push('/')
       } else {
+        switchView('login') // czyści komunikaty, dlatego przed setSuccessMsg
         setSuccessMsg('Konto utworzone! Sprawdź skrzynkę e-mail i potwierdź adres, a następnie zaloguj się i poczekaj na weryfikację przez Zarząd.')
-        switchView('login')
       }
 
     } else if (view === 'reset') {
@@ -91,8 +90,8 @@ export default function LoginPage() {
       if (error) {
         setErrorMsg('Błąd ustawiania hasła: ' + error.message)
       } else {
-        setSuccessMsg('Hasło zostało zmienione. Możesz się teraz zalogować.')
         switchView('login')
+        setSuccessMsg('Hasło zostało zmienione. Możesz się teraz zalogować.')
       }
     }
 
@@ -118,11 +117,8 @@ export default function LoginPage() {
 
       <div className="w-full max-w-md relative z-10">
         <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-blue-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-blue-500/30">
-            <ShieldCheck size={32} />
-          </div>
-          <h1 className="text-3xl font-extrabold text-white tracking-wider">AdminOS</h1>
-          <p className="text-slate-400 mt-2 font-medium">System Weryfikacji Komisji</p>
+          <h1><Logo className="h-14 w-auto mx-auto" /></h1>
+          <p className="text-slate-400 mt-4 font-medium">System Weryfikacji Komisji</p>
         </div>
 
         <div className="bg-white p-8 rounded-3xl shadow-2xl border border-slate-100 softly-lifted">

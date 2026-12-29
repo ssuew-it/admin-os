@@ -54,7 +54,12 @@ export function ArchiveFoldersPanel({
   const handleAddArchiveFolder = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsSubmittingArchive(true)
-    await supabase.from('archive_folders').insert([archiveForm])
+    const { error } = await supabase.from('archive_folders').insert([archiveForm])
+    if (error) {
+      toast.error('Nie udało się utworzyć teczki')
+      setIsSubmittingArchive(false)
+      return
+    }
     toast.success('Teczka utworzona!')
     setIsArchiveModalOpen(false)
     setArchiveForm({ title: '', status: 'W przygotowaniu', notes: '', folder_type: 'general', contact_name: '', contact_info: '' })
@@ -66,7 +71,11 @@ export function ArchiveFoldersPanel({
     if (!currentUser) return
     const folder = archiveFolders.find(f => f.id === id)
     const oldStatus = folder?.status ?? null
-    await supabase.from('archive_folders').update({ status: newStatus }).eq('id', id)
+    const { data, error } = await supabase.from('archive_folders').update({ status: newStatus }).eq('id', id).select('id')
+    if (error || !data?.length) {
+      toast.error('Nie udało się zmienić statusu teczki')
+      return
+    }
     await logAudit({
       userId: currentUser.id,
       action: 'STATUS_CHANGED',
@@ -81,7 +90,11 @@ export function ArchiveFoldersPanel({
   const deleteArchiveFolder = async (id: string) => {
     if (!confirm('Usunąć teczkę? Wpis teczki zniknie z modułu.')) return
     const toastId = toast.loading('Usuwanie...')
-    await supabase.from('archive_folders').delete().eq('id', id)
+    const { data, error } = await supabase.from('archive_folders').delete().eq('id', id).select('id')
+    if (error || !data?.length) {
+      toast.error('Nie udało się usunąć teczki', { id: toastId })
+      return
+    }
     setIsFolderDrawerOpen(false)
     await onRefetch()
     toast.success('Usunięto', { id: toastId })

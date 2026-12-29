@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { supabase } from '../../../lib/supabase'
 import { normalizeCaseNumber } from '../../../lib/request-status'
-import { Search, Loader2, CheckCircle, Clock, XCircle, ArrowLeft, ShieldCheck, Copy, Check, Inbox, Mail } from 'lucide-react'
+import { Search, Loader2, CheckCircle, Clock, XCircle, ArrowLeft, Copy, Check, Inbox, Mail } from 'lucide-react'
 import Link from 'next/link'
+import { LogoMark } from '../../../components/Logo'
 
 // ─── ETAPY WNIOSKU ────────────────────────────────────────────────────────────
 
@@ -75,7 +76,7 @@ export default function WniosekStatusPage() {
 
         <div className="text-center mb-8">
           <div className="w-14 h-14 bg-blue-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-blue-500/30">
-            <ShieldCheck size={28} />
+            <LogoMark className="w-9 h-9" />
           </div>
           <p className="text-xs text-slate-400 uppercase tracking-widest mb-1">Komisja Weryfikacyjna</p>
           <h1 className="text-2xl font-extrabold text-white mb-1">Sprawdź status wniosku</h1>

@@ -24,33 +24,22 @@ export type CalendarEvent = {
   id: string
   title: string
   date: string
-  type: 'meeting' | 'task'
+  type: 'meeting'
 }
 
+/** Formularz jest publiczny: zwracamy same terminy posiedzeń, bez tytułów i bez zadań wewnętrznych. */
 export async function fetchPublicCalendarEvents(
   startDate: string,
   endDate: string
 ): Promise<CalendarEvent[]> {
   const supabase = getServiceClient()
-  const [protocolsRes, tasksRes] = await Promise.all([
-    supabase
-      .from('meeting_protocols')
-      .select('id, title, date')
-      .gte('date', startDate)
-      .lte('date', endDate),
-    supabase
-      .from('tasks')
-      .select('id, title, deadline')
-      .not('deadline', 'is', null)
-      .gte('deadline', startDate)
-      .lte('deadline', endDate)
-      .neq('status', 'done'),
-  ])
+  const { data } = await supabase
+    .from('meeting_protocols')
+    .select('id, date')
+    .gte('date', startDate)
+    .lte('date', endDate)
 
-  return [
-    ...(protocolsRes.data ?? []).map(m => ({ id: `m-${m.id}`, title: m.title, date: m.date, type: 'meeting' as const })),
-    ...(tasksRes.data ?? []).map(t => ({ id: `t-${t.id}`, title: t.title, date: t.deadline, type: 'task' as const })),
-  ]
+  return (data ?? []).map(m => ({ id: `m-${m.id}`, title: 'Posiedzenie Komisji', date: m.date, type: 'meeting' as const }))
 }
 
 /** Jednorazowy link do wysłania pliku z formularza publicznego (magazyn jest prywatny). */
@@ -99,7 +88,10 @@ export async function submitExternalCase(payload: {
     .select('id, case_number, title, description')
     .single()
 
-  if (error) return { error: error.message }
+  if (error) {
+    console.error('Zapis wniosku nie powiódł się:', error)
+    return { error: 'Nie udało się zapisać wniosku' }
+  }
 
   // Powiadomienia po wysłaniu odpowiedzi: wnioskodawca nie czeka na e-maile do zarządu,
   // a ich błąd nie zamienia przyjętego wniosku w komunikat o błędzie

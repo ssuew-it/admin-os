@@ -53,7 +53,7 @@ function wrapInTemplate(content: string): string {
 <body style="margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f1f5f9;">
   <div style="max-width:600px;margin:0 auto;padding:24px;">
     <div style="background:#0f172a;padding:20px 24px;border-radius:12px 12px 0 0;">
-      <h1 style="margin:0;color:#3b82f6;font-size:20px;font-weight:800;letter-spacing:1px;">AdminOS</h1>
+      <h1 style="margin:0;color:#ffffff;font-size:20px;font-weight:800;"><img src="${APP_URL}/logo-email.png" width="28" height="28" alt="" style="vertical-align:middle;margin-right:8px;border:0;">AdminOS</h1>
       <p style="margin:4px 0 0;color:#94a3b8;font-size:11px;text-transform:uppercase;letter-spacing:2px;font-weight:700;">Komisja Weryfikacyjna</p>
     </div>
     <div style="background:#ffffff;padding:24px;border:1px solid #e2e8f0;border-top:none;">

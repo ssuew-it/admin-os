@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 
 interface AuditLogParams {
@@ -9,13 +10,14 @@ interface AuditLogParams {
   newValue?: Record<string, any> | null
 }
 
-export async function logAudit({ userId, action, entityType, entityId, oldValue, newValue }: AuditLogParams) {
+/** Na serwerze przekaż klienta z tokenem użytkownika — domyślny nie ma tam sesji i RLS odrzuca wpis. */
+export async function logAudit({ userId, action, entityType, entityId, oldValue, newValue }: AuditLogParams, db: SupabaseClient = supabase) {
   // First, verify the userId actually exists in the users table.
   // If not (e.g. FK mismatch between auth.uid and users.id), fall back to null.
   let resolvedUserId: string | null = userId
 
   if (userId) {
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from('users')
       .select('id')
       .eq('id', userId)
@@ -25,7 +27,7 @@ export async function logAudit({ userId, action, entityType, entityId, oldValue,
     }
   }
 
-  const { error } = await supabase.from('audit_log').insert([{
+  const { error } = await db.from('audit_log').insert([{
     user_id: resolvedUserId,
     action,
     entity_type: entityType,

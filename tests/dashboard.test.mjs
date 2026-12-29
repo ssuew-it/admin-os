@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isUrgentTask, isVisibleOnBoard, localDateString, sortTasksForOverview } from '../lib/dashboard.ts'
+import { isOverdueTask, isUrgentTask, isVisibleOnBoard, localDateString, monthRange, sortTasksForOverview, startOfWeek } from '../lib/dashboard.ts'
 
 const task = { status: 'to_do', deadline: null, owner_id: null, is_zarzad: false }
 
@@ -43,4 +43,20 @@ test('overview lists open tasks first, then by nearest deadline', () => {
     { ...task, id: 'd', deadline: '2026-10-07' },
   ])
   assert.deepEqual(sorted.map(t => t.id), ['d', 'c', 'b', 'a'])
+})
+
+test('month range keeps the last day in the local time zone', () => {
+  assert.deepEqual(monthRange(new Date(2026, 11, 15)), { first: '2026-12-01', last: '2026-12-31' })
+  assert.deepEqual(monthRange(new Date(2028, 1, 1)), { first: '2028-02-01', last: '2028-02-29' })
+})
+
+test('Sunday belongs to the week that started on Monday', () => {
+  assert.equal(localDateString(startOfWeek(new Date(2026, 11, 27, 18))), '2026-12-21')
+  assert.equal(localDateString(startOfWeek(new Date(2026, 11, 28, 1))), '2026-12-28')
+})
+
+test('a task is overdue only after its deadline day', () => {
+  assert.equal(isOverdueTask({ ...task, deadline: '2026-12-29' }, '2026-12-29'), false)
+  assert.equal(isOverdueTask({ ...task, deadline: '2026-12-28' }, '2026-12-29'), true)
+  assert.equal(isOverdueTask({ ...task, deadline: '2026-12-28', status: 'done' }, '2026-12-29'), false)
 })

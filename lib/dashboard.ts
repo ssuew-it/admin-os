@@ -15,6 +15,22 @@ export function localDateString(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
+/** Pierwszy i ostatni dzień miesiąca jako daty lokalne (toISOString() w Polsce gubi ostatni dzień). */
+export function monthRange(date: Date): { first: string; last: string } {
+  const y = date.getFullYear(), m = date.getMonth()
+  return { first: localDateString(new Date(y, m, 1)), last: localDateString(new Date(y, m + 1, 0)) }
+}
+
+/** Poniedziałek 00:00 bieżącego tygodnia; niedziela należy do tygodnia, który się kończy. */
+export function startOfWeek(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - (date.getDay() + 6) % 7)
+}
+
+/** Zadanie jest po terminie dopiero następnego dnia, nie w dniu terminu. */
+export function isOverdueTask(task: { status: string; deadline: string | null }, today: string): boolean {
+  return task.status !== 'done' && !!task.deadline && task.deadline.slice(0, 10) < today
+}
+
 /** Deadlines are calendar dates, so "within 24 h" means due today or tomorrow; overdue tasks count too. */
 export function isUrgentTask(task: BoardTask, today: string): boolean {
   if (task.status === 'done' || !task.deadline) return false
