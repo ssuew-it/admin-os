@@ -93,6 +93,6 @@ Odbiór: przewinąć menu na niskim oknie i na telefonie; sprawdzić 4 kafelki n
 2. Publiczny formularz: na godzinę 20 wniosków i 60 plików z jednego adresu IP oraz 5 wniosków na jeden e-mail (`lib/rate-limit.ts`). Formularz pokazuje teraz właściwy powód błędu. Migracja `supabase/migrations/20261229_form_rate_limit.sql`; bez niej formularz działa bez limitu.
 3. `docs/DOKUMENTACJA_TECHNICZNA.md`: opis systemu dla osób rozwijających i utrzymujących.
 
-    Obie migracje: **nieuruchomione na produkcji**.
+    Obie migracje zastosowano na produkcji (`mutflmihoxndxefuxsno`) 2026-12-29. Reguły i licznik sprawdzono tam dla członka i zarządu w wycofanej transakcji.
 
     Odbiór: zamknąć testowy protokół i sprawdzić, że nie da się go edytować, a zarząd może go usunąć; zgłosić uchwałę i zatwierdzić ją drugim kontem zarządu; złożyć testowy wniosek.

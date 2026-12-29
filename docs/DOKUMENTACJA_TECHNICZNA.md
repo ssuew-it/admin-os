@@ -84,7 +84,7 @@ Polityki RLS korzystają z trzech funkcji: `is_active_member()`, `is_app_admin()
 | `users` | Role zmienia zarząd |
 | `rate_limits` | Niedostępna dla kont aplikacji ² |
 
-¹ Od migracji `20261229_lock_protocols_decisions.sql`. ² Od migracji `20261229_form_rate_limit.sql`. **Stan ich wdrożenia opisuje [CHANGE_REQUESTS](CHANGE_REQUESTS.md)**; bez pierwszej tych reguł pilnuje tylko interfejs.
+¹ Od migracji `20261229_lock_protocols_decisions.sql`. ² Od migracji `20261229_form_rate_limit.sql`. Obie działają na produkcji od 2026-12-29.
 
 Pomyłkowo zamknięty protokół można otworzyć wyłącznie w SQL Editorze Supabase:
 
