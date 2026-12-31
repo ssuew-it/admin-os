@@ -96,3 +96,12 @@ Odbiór: przewinąć menu na niskim oknie i na telefonie; sprawdzić 4 kafelki n
     Obie migracje zastosowano na produkcji (`mutflmihoxndxefuxsno`) 2026-12-29. Reguły i licznik sprawdzono tam dla członka i zarządu w wycofanej transakcji.
 
     Odbiór: zamknąć testowy protokół i sprawdzić, że nie da się go edytować, a zarząd może go usunąć; zgłosić uchwałę i zatwierdzić ją drugim kontem zarządu; złożyć testowy wniosek.
+
+# Taskowicze i ordery (2026-12-31)
+
+1. Zakładka `/taskowicze`: liczba podjętych, trwających i ukończonych zadań każdej aktywnej osoby.
+2. Ordery za 1., 2. i 3. miejsce, nadawane ręcznie przez zarząd w Kadrach, także ex aequo; widoczne przy nazwisku.
+
+    Migracja `supabase/migrations/20261229_users_task_medal.sql` (kolumna `users.task_medal`). Musi poprzedzać wdrożenie kodu, inaczej nie działa zapis w Kadrach. Zastosowana na produkcji (`mutflmihoxndxefuxsno`) 2026-12-31; sprawdzono, że order nadaje zarząd, a członek nie.
+
+    Odbiór: nadać order w Kadrach i sprawdzić go w Taskowiczach.
