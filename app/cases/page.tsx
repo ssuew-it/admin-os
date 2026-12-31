@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import Sidebar from '../../components/Sidebar'
+import UserMedal from '../../components/UserMedal'
 import FileLink from '../../components/FileLink'
 import FilterBar, { FilterConfig } from '../../components/FilterBar'
 import FileUpload from '../../components/FileUpload'
@@ -338,7 +339,9 @@ export default function CasesPage() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-                        <User size={14} className="text-slate-400" /> {c.users ? `${c.users.first_name} ${c.users.last_name}` : 'Nieprzypisana'}
+                        <User size={14} className="text-slate-400 shrink-0" />
+                        <span>{c.users ? `${c.users.first_name} ${c.users.last_name}` : 'Nieprzypisana'}</span>
+                        {c.users && <UserMedal medal={users.find(u => u.id === c.owner_id)?.task_medal} />}
                       </div>
                     </td>
                     <td className="px-6 py-4">{getStatusBadge(c.status)}</td>
@@ -423,7 +426,7 @@ export default function CasesPage() {
                         {users.map(u => (
                           <button key={u.id} onClick={() => reassignCase(u.id)}
                             className={`w-full text-left px-4 py-2.5 text-sm font-bold transition-colors hover:bg-blue-50 dark:hover:bg-slate-700 flex items-center justify-between ${selectedCase.owner_id === u.id ? 'text-blue-600 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}`}>
-                            {u.first_name} {u.last_name}
+                            <span className="inline-flex items-center gap-1.5">{u.first_name} {u.last_name} <UserMedal medal={u.task_medal} /></span>
                             {selectedCase.owner_id === u.id && <Check size={14} />}
                           </button>
                         ))}

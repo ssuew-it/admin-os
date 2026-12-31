@@ -125,6 +125,7 @@ export default function Sidebar() {
         <nav className="flex-1 min-h-0 px-4 py-6 space-y-2 overflow-y-auto overscroll-contain custom-scrollbar">
           <Link href="/" className={getLinkStyle('/')}>📊 Panel Główny</Link>
           <Link href="/tasks" className={getLinkStyle('/tasks')}>✅ Zadania</Link>
+          <Link href="/taskowicze" className={getLinkStyle('/taskowicze')}>🏅 Taskowicze</Link>
           <Link href="/cases" className={getLinkStyle('/cases')}>📁 Rejestr Spraw</Link>
           <Link href="/cred" className={getLinkStyle('/cred')}><span className="flex items-center gap-2"><FileText size={16} />CRED</span></Link>
           <Link href="/archiving" className={getLinkStyle('/archiving')}>🗄️ Archiwizacja</Link>
