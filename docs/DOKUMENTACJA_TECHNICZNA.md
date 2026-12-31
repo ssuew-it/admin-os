@@ -1,6 +1,6 @@
 # Dokumentacja techniczna AdminOS
 
-Stan na 2026-12-29. Dla osób, które rozwijają lub utrzymują system. Schemat bazy i polityki odczytano z produkcji, resztę z kodu.
+Stan na 2026-12-31. Dla osób, które rozwijają lub utrzymują system. Schemat bazy i polityki odczytano z produkcji, resztę z kodu.
 
 **Repozytorium jest publiczne.** Nie zapisuj tu haseł, kluczy, danych osobowych ani niezałatanych luk.
 
@@ -42,6 +42,7 @@ Serwer Next.js obsługuje tylko to, czego przeglądarka nie może zrobić sama:
 | --- | --- | --- | --- |
 | `/` | Panel Główny | członek | `tasks`, `cases` |
 | `/tasks` | Zadania, Tablica Zarządu | członek; Tablica Zarządu tylko zarząd | `tasks` |
+| `/taskowicze` | Taskowicze: liczba zadań każdej osoby i ordery | członek | `users`, `tasks` |
 | `/cases` | Rejestr Spraw | członek | `cases`, `case_comments` |
 | `/cred` | CRED | członek czyta, zarząd zmienia | arkusz Google |
 | `/archiving` | Archiwizacja (teczki) | członek | `archive_folders` |
@@ -54,6 +55,13 @@ Serwer Next.js obsługuje tylko to, czego przeglądarka nie może zrobić sama:
 | `/wniosek`, `/wniosek/status` | Biuro Podawcze | publiczny | `cases` |
 
 Flagi w `lib/features.ts` ukrywają: System Motywacyjny, załączniki zadań, porządek obrad i pola tekstowe protokołu. Ukrycie nie zmienia danych ani uprawnień.
+
+### Taskowicze i ordery
+
+- Ranking liczy zadania według osoby przypisanej (`owner_id`), bez zadań nieprzypisanych. „W trakcie” to wszystkie nieukończone, także te o statusie `to_do`.
+- Każdy członek widzi liczby wszystkich osób. Zadania z Tablicy Zarządu ukrywa RLS, więc członek może zobaczyć niższe liczby niż zarząd.
+- Order zarząd nadaje ręcznie w Kadrach. Nie zależy od liczby zadań, a to samo miejsce może mieć kilka osób. Zmiana orderu nie trafia do `audit_log`.
+- Order pokazuje `components/UserMedal.tsx`: w Taskowiczach, Zadaniach, Sprawach, Kadrach i na Panelu Głównym.
 
 ## 3. Konta i uprawnienia
 
@@ -81,7 +89,7 @@ Polityki RLS korzystają z trzech funkcji: `is_active_member()`, `is_app_admin()
 | Protokoły | Szkic zmienia członek; zamyka i usuwa zarząd; zamkniętego i jego pliku nie zmienia nikt ¹ |
 | Uchwały | Tylko zarząd; autor zgłasza projekt, zatwierdza inna osoba, treści nie można zmienić ¹ |
 | `audit_log` | Dopisuje członek, czyta zarząd, nikt nie zmienia |
-| `users` | Role zmienia zarząd |
+| `users` | Role i ordery zmienia zarząd |
 | `rate_limits` | Niedostępna dla kont aplikacji ² |
 
 ¹ Od migracji `20261229_lock_protocols_decisions.sql`. ² Od migracji `20261229_form_rate_limit.sql`. Obie działają na produkcji od 2026-12-29.
@@ -98,7 +106,7 @@ Tabele używane przez aplikację:
 
 | Tabela | Zawartość i ważne pola |
 | --- | --- |
-| `users` | Profile: `system_role`, `org_function`, `tags`, `personal_limit` |
+| `users` | Profile: `system_role`, `org_function`, `tags`, `personal_limit`, `task_medal` (order: 1, 2, 3 lub puste) |
 | `cases` | Sprawy i wnioski: `case_number`, `status` (`new`, `in_progress`, `closed`), `confidentiality_level`, `owner_id`, `cred_signature`, `attachments` |
 | `case_comments` | Komentarze do spraw |
 | `tasks` | Zadania: `status` (`to_do`, `in_progress`, `done`), `priority`, `deadline`, `is_zarzad`, `verification_status`, `checklists` |
